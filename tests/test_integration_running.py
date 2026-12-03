@@ -89,14 +89,15 @@ def test_input_goes_through_the_python_input_dialog(live_window, qtbot, tmp_path
 def test_stop_interrupts_an_infinite_loop(live_window, qtbot, tmp_path):
     w = live_window
     path = tmp_path / "loop.py"
-    path.write_text("while True:\n    pass\n", encoding="utf-8")
+    path.write_text("print('dans la boucle')\nwhile True:\n    pass\n", encoding="utf-8")
     w.editing.open_path(str(path))
     w.running.run_current_file()
-    qtbot.waitUntil(lambda: w.commands["stop"].isEnabled(), timeout=5000)
-    qtbot.wait(300)  # let the runner enter the loop so SIGINT lands in user code
-    w.commands["stop"].trigger()
+    # Wait until the loop runs, so SIGINT lands in user code (not the 2 s kill fallback).
+    qtbot.waitUntil(lambda: "dans la boucle" in _console_text(w), timeout=15000)
+    with qtbot.waitSignal(w.running.client.finished, timeout=15000):
+        w.commands["stop"].trigger()
     _wait_ready(w, qtbot)
-    assert "KeyboardInterrupt" in _console_text(w) or RESTART_MESSAGE in _console_text(w)
+    assert "KeyboardInterrupt" in _console_text(w)
 
 
 def test_restart_clears_the_namespace(live_window, qtbot):

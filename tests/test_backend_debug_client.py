@@ -148,9 +148,12 @@ def test_uncaught_error_pauses_then_a_step_ends_the_run(qtbot, client, tmp_path)
 
 
 def test_stop_while_busy_in_a_debug_run_interrupts(qtbot, client, tmp_path):
-    path = script(tmp_path, "while True:\n    pass\n")
+    path = script(tmp_path, "print('in loop')\nwhile True:\n    pass\n")
+    out = []
+    client.output.connect(lambda text, _stream: out.append(text))
     client.debug_file(path, {})
-    qtbot.wait(300)
+    # Wait until the loop runs: an earlier SIGINT would be lost and the kill fallback used.
+    qtbot.waitUntil(lambda: "in loop" in "".join(out), timeout=WAIT_MS)
     assert client.is_busy()
     assert finish_after(qtbot, client, client.stop) is False
     assert client.state == "ready"
