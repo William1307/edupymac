@@ -114,9 +114,15 @@ ALWAYS_ENABLED = {
     "zoom_reset",
     "reset_layout",
     "help_python",
+    "help_lycee",
     "about",
+    "sqlite_browser",
+    "jupyter",
+    "install_module",
+    "preferences",
+    "styles",
 }
-NOT_YET_IMPLEMENTED = {"print", "debug", "step_into", "sqlite_browser", "preferences", "styles"}
+NOT_YET_IMPLEMENTED = {"print", "debug", "step_into", "reset_all", "project_new"}
 
 
 def test_enabled_actions_without_a_document(window):

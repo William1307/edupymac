@@ -31,6 +31,8 @@ testpaths = ["tests"]
 qt_api = "pyqt6"
 
 [tool.ruff]
+# Example programs for students use `from lycee import *` on purpose.
+extend-exclude = ["src/edupymac/learning/examples"]
 line-length = 100
 target-version = "py313"
 
