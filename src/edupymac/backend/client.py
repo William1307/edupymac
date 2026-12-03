@@ -22,7 +22,8 @@ _STOP_GRACE_MS = 2000  # time the runner gets to answer SIGINT before it is kill
 class PythonClient(QObject):
     """Runs student code in a separate Python process (the "runner").
 
-    ``state`` is one of ``"inactive"``, ``"ready"``, ``"busy"`` and ``"error"``.
+    ``state`` is one of ``"inactive"``, ``"ready"``, ``"busy"``, ``"paused"`` (a debug run
+    waits at a line) and ``"error"``.
     A console line that is an incomplete statement emits ``needs_more`` and leaves the
     client ``"ready"``, so the next line can be sent with ``run_code``.
     """
@@ -35,6 +36,7 @@ class PythonClient(QObject):
     finished = pyqtSignal(bool)  # ok
     state_changed = pyqtSignal(str)
     restarted = pyqtSignal()
+    paused = pyqtSignal(dict)  # the ``paused`` event of a debug run
 
     def __init__(self, python: str | None = None, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -46,6 +48,7 @@ class PythonClient(QObject):
         self._sock_dir: str | None = None
         self._buffer = b""
         self._decoders: dict[str, codecs.IncrementalDecoder] = {}
+        self._watches: list[str] = []
         self._stop_timer = QTimer(self)
         self._stop_timer.setSingleShot(True)
         self._stop_timer.setInterval(_STOP_GRACE_MS)
@@ -82,8 +85,51 @@ class PythonClient(QObject):
         self._send_command({"cmd": "run", "path": str(path)})
 
     def run_code(self, code: str) -> None:
-        """Run a console line or a selection in the current namespace. Ignored unless ready."""
-        self._send_command({"cmd": "exec", "code": code})
+        """Run a console line or a selection in the current namespace.
+
+        Ignored unless ready or paused (then it runs in the paused frame).
+        """
+        if self._state == "paused" and self._socket is not None:
+            self._write({"cmd": "exec", "code": code})
+        else:
+            self._send_command({"cmd": "exec", "code": code})
+
+    def debug_file(self, path: str, breakpoints: dict[str, set[int]]) -> None:
+        """Run a file under the debugger. Ignored unless the client is ready."""
+        if self._state != "ready" or self._socket is None:
+            return
+        self._write({"cmd": "set_watches", "expressions": list(self._watches)})
+        lines = {str(file): sorted(int(n) for n in nums) for file, nums in breakpoints.items()}
+        self._send_command({"cmd": "debug", "path": str(path), "breakpoints": lines})
+
+    def set_breakpoints(self, path: str, lines: set[int]) -> None:
+        """Replace the breakpoints of one file. Allowed any time the process is up."""
+        self._write({"cmd": "set_breakpoints", "path": str(path), "lines": sorted(lines)})
+
+    def step_into(self) -> None:
+        """Debugger: run to the next line, entering student functions."""
+        self._resume_with({"cmd": "step", "mode": "into"})
+
+    def step_over(self) -> None:
+        """Debugger: run to the next line of the current function."""
+        self._resume_with({"cmd": "step", "mode": "over"})
+
+    def step_out(self) -> None:
+        """Debugger: run until the current function returns."""
+        self._resume_with({"cmd": "step", "mode": "out"})
+
+    def resume(self) -> None:
+        """Debugger: run to the next breakpoint or the end."""
+        self._resume_with({"cmd": "step", "mode": "continue"})
+
+    def run_to(self, path: str, line: int) -> None:
+        """Debugger: run until ``line`` (1-based) of ``path``."""
+        self._resume_with({"cmd": "run_to", "path": str(path), "line": int(line)})
+
+    def set_watches(self, expressions: list[str]) -> None:
+        """Remember the watched expressions; the runner evaluates them at every pause."""
+        self._watches = list(expressions)
+        self._write({"cmd": "set_watches", "expressions": self._watches})
 
     def send_input(self, value: str | None) -> None:
         """Answer an ``input_requested``. ``None`` means the user cancelled."""
@@ -91,7 +137,13 @@ class PythonClient(QObject):
 
     def stop(self) -> None:
         """Interrupt the running code (SIGINT); kill and restart if it does not react."""
-        if not self.is_busy() or self._process is None:
+        if self._process is None:
+            return
+        if self._state == "paused":
+            self._write({"cmd": "debug_quit"})
+            self._stop_timer.start()
+            return
+        if not self.is_busy():
             return
         pid = self._process.processId()
         if pid:
@@ -168,6 +220,12 @@ class PythonClient(QObject):
         self._set_state("busy")
         self._write(msg)
 
+    def _resume_with(self, msg: dict) -> None:
+        if self._state != "paused" or self._socket is None:
+            return
+        self._set_state("busy")
+        self._write(msg)
+
     def _write(self, msg: dict) -> None:
         if self._socket is not None:
             self._socket.write(encode(msg))
@@ -205,8 +263,12 @@ class PythonClient(QObject):
             self.output.emit(msg["text"], msg["stream"])
         elif ev == "input_request":
             self.input_requested.emit(msg["prompt"])
+        elif ev == "paused":
+            self._set_state("paused")
+            self.paused.emit(msg)
         elif ev == "more":
-            self._set_state("ready")
+            if self._state != "paused":
+                self._set_state("ready")
             self.needs_more.emit()
         elif ev == "exception":
             self.exception_raised.emit(msg)
@@ -233,7 +295,7 @@ class PythonClient(QObject):
         if process is not self._process:
             return
         self._stop_timer.stop()
-        was_busy = self.is_busy()
+        was_busy = self._state in ("busy", "paused")
         self._fail()
         if was_busy:
             self.finished.emit(False)
