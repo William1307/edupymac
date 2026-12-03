@@ -1,6 +1,6 @@
+from PyQt6.Qsci import QsciLexerPython
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
-from PyQt6.Qsci import QsciLexerPython
 from PyQt6.QtTest import QTest
 
 from edupymac.editor import CodeEditor
@@ -225,4 +225,3 @@ def _wheel(dy, modifiers):
         Qt.ScrollPhase.NoScrollPhase,
         False,
     )
-
