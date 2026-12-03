@@ -19,6 +19,18 @@ _RUNNER = Path(__file__).with_name("runner.py")
 _STOP_GRACE_MS = 2000  # time the runner gets to answer SIGINT before it is killed
 
 
+def student_python(executable: str | None = None) -> str:
+    """The interpreter for students' programs.
+
+    In the packaged app it is the standalone Python bundled in
+    ``Contents/Resources/student-python`` (it has tkinter, lycee, numpy, matplotlib).
+    Elsewhere (development), the interpreter running edupymac.
+    """
+    executable = executable or sys.executable
+    bundled = Path(executable).resolve().parents[1] / "Resources/student-python/bin/python3"
+    return str(bundled) if bundled.exists() else executable
+
+
 class PythonClient(QObject):
     """Runs student code in a separate Python process (the "runner").
 
@@ -40,7 +52,7 @@ class PythonClient(QObject):
 
     def __init__(self, python: str | None = None, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._python = python or sys.executable
+        self._python = python or student_python()
         self._state = "inactive"
         self._process: QProcess | None = None
         self._server: QLocalServer | None = None

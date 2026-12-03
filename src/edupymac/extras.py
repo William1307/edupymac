@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject
 from PyQt6.QtWidgets import QDialog
 
+from edupymac.backend import student_python
 from edupymac.learning import EXAMPLE_CATEGORIES, Example, LyceeHelpDialog, list_examples
 from edupymac.preferences import Preferences, PreferencesDialog
 from edupymac.tools import (
@@ -28,7 +28,7 @@ class ExtrasController(QObject):
     def __init__(self, window: MainWindow, python: str | None = None) -> None:
         super().__init__(window)
         self.w = window
-        self.python = python or sys.executable  # the interpreter student code runs with
+        self.python = python or student_python()  # the interpreter student code runs with
         self.output = window.output_panel
         self.jupyter = JupyterServer(self.python, self)
         self.jupyter.output.connect(self._to_output)

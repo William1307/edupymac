@@ -21,7 +21,7 @@ matplotlib, sympy, pillow, opencv and Jupyter.
 | 4 | Interactive console | ✅ |
 | 5 | Debugger, variables, watches, call stack | ✅ |
 | 6 | Completion, templates, examples, `lycee` help, external tool launchers (Jupyter, DB Browser for SQLite…) | ✅ |
-| 7 | Packaged `.app` / DMG with the scientific libraries | — |
+| 7 | Packaged `.app` / DMG with the scientific libraries | ✅ local build (Apple Silicon, ad-hoc signed) |
 
 ## Develop
 
@@ -33,6 +33,19 @@ uv run python -m edupymac   # launch the IDE
 uv run pytest               # tests (run headless)
 uv run ruff check . && uv run ruff format .
 ```
+
+## Build the app
+
+```sh
+scripts/package_macos.sh    # → dist/edupymac-<version>.dmg
+```
+
+The script builds the app with [Briefcase](https://briefcase.readthedocs.io/). Students' programs
+run on a second, standalone Python bundled in the app, because Briefcase's Python has no tkinter
+(turtle). That interpreter comes with `lycee`, `numpy` and `matplotlib`.
+
+The app is ad-hoc signed and runs on Apple Silicon Macs only. The first time, open it with
+right-click → **Ouvrir**.
 
 ## Layout
 
