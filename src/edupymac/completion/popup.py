@@ -114,7 +114,9 @@ class CompletionPopup(QFrame):
         style = QApplication.style()
         for c in items:
             suffix = f"  {c.type}" if c.type else ""
-            item = QListWidgetItem(style.standardIcon(_ICONS.get(c.type, _DEFAULT_ICON)), c.name + suffix)
+            item = QListWidgetItem(
+                style.standardIcon(_ICONS.get(c.type, _DEFAULT_ICON)), c.name + suffix
+            )
             item.setData(Qt.ItemDataRole.UserRole, c)
             self._list.addItem(item)
         if items:

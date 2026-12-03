@@ -55,7 +55,9 @@ def test_signature_help_builtin():
 
 
 def test_signature_help_local_function_with_docstring():
-    src = 'def carre(x):\n    """Retourne x au carré.\n\n    Détails."""\n    return x * x\n\ncarre('
+    src = (
+        'def carre(x):\n    """Retourne x au carré.\n\n    Détails."""\n    return x * x\n\ncarre('
+    )
     text = signature_help(src, 7, 6)
     assert text is not None
     assert text.splitlines()[0] == "carre(x)"

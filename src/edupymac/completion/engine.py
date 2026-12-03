@@ -80,9 +80,7 @@ def _prefix_at(source: str, line: int, column: int) -> str:
     return text[start:]
 
 
-def signature_help(
-    source: str, line: int, column: int, path: str | None = None
-) -> str | None:
+def signature_help(source: str, line: int, column: int, path: str | None = None) -> str | None:
     """Return ``"f(x)"`` plus the first docstring line for the call at the cursor."""
     try:
         sigs = jedi.Script(source, path=path).get_signatures(line, column)
