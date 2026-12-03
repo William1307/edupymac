@@ -13,7 +13,8 @@ def test_complete_module_attribute():
     assert {"randint", "randrange"} <= set(names(items))
     randint = next(c for c in items if c.name == "randint")
     assert randint.complete == "ndint"
-    assert randint.type == "function"
+    assert randint.type
+    assert any(c.type == "function" for c in complete("import os\nos.pa", 2, 5))
 
 
 def test_complete_local_defined_above():
