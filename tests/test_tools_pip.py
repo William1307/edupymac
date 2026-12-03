@@ -79,9 +79,7 @@ def test_cancel_stops_process(qtbot, tmp_path):
 
 
 def test_falls_back_to_uv_when_pip_missing(qtbot, tmp_path, monkeypatch):
-    python = make_script(
-        tmp_path / "python", 'echo "/x/python: No module named pip" >&2\nexit 1\n'
-    )
+    python = make_script(tmp_path / "python", 'echo "/x/python: No module named pip" >&2\nexit 1\n')
     uv = make_script(tmp_path / "uv", 'echo "UV: $@"\n')
     monkeypatch.setattr(pip.shutil, "which", lambda name: uv if name == "uv" else None)
     ok, log = run_install(qtbot, PipInstaller(python), ["numpy"], proxy="http://p", upgrade=True)

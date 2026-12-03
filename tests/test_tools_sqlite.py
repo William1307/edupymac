@@ -82,7 +82,9 @@ def test_launch_finds_app_itself(monkeypatch, tmp_path):
 
 def test_missing_dialog_offers_download(monkeypatch, qtbot):
     opened = []
-    monkeypatch.setattr(sqlite.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    monkeypatch.setattr(
+        sqlite.QDesktopServices, "openUrl", lambda url: opened.append(url.toString())
+    )
     captured = {}
 
     def fake_exec(box):
