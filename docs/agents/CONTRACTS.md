@@ -203,3 +203,191 @@ A REPL view that knows nothing about processes. The leader connects it to `Pytho
 - `set_variables(items: list[dict]) -> None`: dicts `{"name", "type", "repr"}` (the backend
   format)
 - `clear_variables() -> None`
+
+---
+
+# Round 2
+
+Round 1 modules are on `main`, and `MainWindow` wires them together through
+`src/edupymac/editing.py` and `src/edupymac/running.py`, which only the leader edits. Read
+them to see how your module will be plugged in. Don't change other packages: if you need a
+change outside your lane, describe it in your PR.
+
+## 5. `debugger`: step-by-step debugging (`src/edupymac/backend/`, `src/edupymac/debugview/`)
+
+EduPython (see `docs/reference.md` → Debugging, and `docs/edupython/wiki/images/Debug*.png`):
+- Click the margin to set a breakpoint.
+- Déboguer (F9) stops at the first breakpoint and highlights the current line.
+- Step into (F7), step over (F8), step out (Shift+F8) and run to cursor (F4).
+- Variables update live, and Surveillances (watches) show expressions such as `2*k`.
+- The console stays usable while paused.
+- An uncaught error stops on the error line.
+
+### Protocol additions (`backend/protocol.py` docstring, `runner.py`)
+IDE → runner:
+- `{"cmd": "debug", "path": str, "breakpoints": {abs_path: [lines]}}`
+- `{"cmd": "set_breakpoints", "path": str, "lines": [int]}`: accepted at any time, including while the program runs.
+- `{"cmd": "step", "mode": "into" | "over" | "out" | "continue"}`
+- `{"cmd": "run_to", "path": str, "line": int}`
+- `{"cmd": "set_watches", "expressions": [str]}`
+- `{"cmd": "debug_quit"}`
+
+Runner → IDE: `{"ev": "paused", ...}` with these keys:
+- `file`, `line`
+- `frames`: `[{"file", "line", "function"}]`, outermost first and current frame last, with runner/bdb frames removed
+- `locals`, `globals`: lists of `{"name", "type", "repr"}` in the same bounded format as `variables`
+- `watches`: `[{"expr", "repr"}]`. An expression that fails gives `"<erreur: NameError>"`-style text.
+- `exception`: `null`, or `{"type", "message"}` when stopped on an uncaught error. After
+  that pause, any step/continue command ends the run as a normal error: the
+  `exception` event, then `done(ok=false)`.
+
+A debug run ends like `run`: with `variables`, then `done`.
+
+Runner rules:
+- Use a `bdb.Bdb` subclass in a new `backend/debugger.py`.
+- User code still runs on the **main thread**. While paused, the main thread blocks on the command queue.
+- Never step into the runner itself, the standard library, or site-packages. Step into only enters the student's files.
+- Breakpoints are matched on `os.path.realpath`.
+- `exec` while paused runs in the current frame: `f_globals`, with `f_locals` as locals. Output goes to `output` as usual. The runner then sends a fresh `paused` instead of `done`.
+- `input()` keeps working during a debug run.
+
+### `PythonClient` additions
+- `debug_file(path: str, breakpoints: dict[str, set[int]]) -> None`: only when `"ready"`; the state becomes `"busy"`.
+- `set_breakpoints(path: str, lines: set[int]) -> None`: any time while the process is up.
+- `step_into()`, `step_over()`, `step_out()`, `resume()` and `run_to(path: str, line: int)`: only while `"paused"`; the state becomes `"busy"`.
+- `set_watches(expressions: list[str]) -> None`: any time. Remember the list and send it with the next `debug`. If paused, the runner replies with a fresh `paused`.
+- New state `"paused"`, and new signal `paused(dict)` carrying the event dict.
+- `run_code` is also allowed while `"paused"`, and the state stays `"paused"`.
+- `stop()` while paused sends `debug_quit`. The run then ends with `finished(False)`, with no `exception_raised`. While `"busy"` in a debug run, `stop()` keeps today's behaviour: SIGINT, then kill.
+
+### `debugview/` package
+- `class CallStackPanel(QTreeWidget)`:
+  - columns `Fonction`, `Fichier` (file name only), `Ligne`
+  - `set_frames(frames: list[dict]) -> None`: current frame on top, selected
+  - `clear_frames() -> None`
+  - signal `frame_activated(str path, int line)` on double-click or Enter
+- `class WatchesPanel(QWidget)`:
+  - a line edit with the placeholder `Expression à surveiller`, plus an `Ajouter` button (Enter also adds)
+  - a tree with columns `Expression` and `Valeur`
+  - a `Supprimer` button, and the Delete/Backspace key removes the selected row
+  - `expressions() -> list[str]`
+  - `set_values(values: list[dict]) -> None`: dicts `{"expr", "repr"}`, matched by expression
+  - `clear_values() -> None`: keeps the expressions and blanks their values
+  - signal `expressions_changed(list)`
+
+## 6. `tools`: Outils menu and the Sorties panel (`src/edupymac/tools/`)
+
+EduPython's Outils menu has three items:
+- SQLite Database Browser (Ctrl+B)
+- Jupyter: a dialog with a working folder, a "Démarrer le serveur Jupyter" button and an "Installation" button
+- Installation d'un nouveau module: pip, with an optional proxy
+
+Output from these tools goes to the **Sorties** panel. Tests must never touch the network or install anything. Use fake executables, meaning small scripts written to `tmp_path` and passed as `python` or `program`.
+
+- `tools/output.py`: `class OutputPanel(QPlainTextEdit)`:
+  - read-only, monospace
+  - `append_text(text: str) -> None`: appends at the end and keeps the view scrolled to the bottom
+  - `clear_output() -> None`
+  - `set_font_size(points: int) -> None`
+- `tools/sqlite.py`:
+  - `SQLITE_DOWNLOAD_URL = "https://sqlitebrowser.org/dl/"`
+  - `find_sqlite_browser(search_dirs: list[Path] | None = None) -> Path | None`: looks for `DB Browser for SQLite.app` in `/Applications` and `~/Applications`
+  - `launch_sqlite_browser(db_path: str | None = None, app: Path | None = None) -> bool`: runs `open -a <app> [db_path]` detached, and returns `False` if the app is not found
+  - `show_sqlite_browser_missing(parent) -> None`: a French QMessageBox explaining how to install it, with a button that opens the download page
+- `tools/pip.py`:
+  - `class PipInstaller(QObject)`, `__init__(self, python: str, parent=None)`:
+    - `install(names: list[str], proxy: str | None = None, upgrade: bool = False) -> None`, run asynchronously with QProcess
+    - signals `output(str)` and `finished(bool ok)`
+    - `is_running() -> bool`
+    - `cancel() -> None`
+  - It runs `[python, "-m", "pip", "install", ...names]`, adding `--proxy` and `--upgrade` when asked. If pip is missing ("No module named pip"), it retries with `uv pip install --python <python> ...` when `uv` is on `PATH`. Otherwise it emits a French error and `finished(False)`.
+  - `class InstallModuleDialog(QDialog)`, `__init__(self, python: str, parent=None)`:
+    - window title `Installation d'un nouveau module`
+    - a field labelled `Nom du module` (several names may be separated by spaces), plus `Proxy (facultatif)`
+    - buttons `Installer` and `Fermer`
+    - a live log
+    - signal `output(str)` that relays the log, for Sorties
+- `tools/jupyter.py`:
+  - `class JupyterServer(QObject)`, `__init__(self, python: str, parent=None)`:
+    - `is_installed() -> bool`: runs `python -c "import notebook"`, synchronously with a short timeout
+    - `start(folder: Path) -> bool`: runs `python -m notebook --notebook-dir <folder>`
+    - `stop() -> None`
+    - `is_running() -> bool`
+    - signals `output(str)`, `started(str url)` (the URL parsed from the server log), and `stopped()`
+  - `class JupyterDialog(QDialog)`, `__init__(self, server: JupyterServer, python: str, folder: Path, parent=None)`:
+    - window title `Jupyter`
+    - a `Dossier de travail` field with a `Choisir…` button
+    - buttons `Démarrer le serveur Jupyter` / `Arrêter le serveur` (one toggles to the other) and `Installation`. Installation installs `notebook` with `PipInstaller`.
+    - a status line
+    - Once started, it opens the URL with `QDesktopServices`.
+
+## 7. `learning`: Exemples menu, lycee help and preferences (`src/edupymac/learning/`, `src/edupymac/preferences/`)
+
+- **Examples.** About 14 programs **you write yourself**. They must be original and short, with French comments for lycée students. Do **not** copy anything from `docs/edupython/local/`, whose licence is unknown.
+  - Put them in `learning/examples/<category>/<nn>_<name>.py`.
+  - Categories, in this order: `Bases`, `Lycée`, `Tortue`, `Graphiques`, `Interfaces`, `Fichiers`.
+  - Line 1 of each file is `# Titre : <French title>`.
+  - `Lycée` examples use `from lycee import *`. `Graphiques` uses matplotlib, `Interfaces` uses tkinter, and `Fichiers` uses csv or sqlite3 with data that the program creates itself.
+  - Every example must at least compile. The leader runs them by hand.
+  - `learning/examples.py`:
+    - `EXAMPLE_CATEGORIES: tuple[str, ...]`
+    - `@dataclass(frozen=True) class Example`: `title: str`, `category: str`, `path: Path`, plus a `read_text() -> str` method
+    - `list_examples() -> list[Example]`: ordered by category, then file name
+- **lycee help.**
+  - Download the real `lycee` package to a temp dir (`pip download lycee --no-deps`). Read its source, but don't add it to the project.
+  - Document its public functions **in your own words**. Write the data to `learning/lycee_reference.py` as `LYCEE_VERSION: str` and `LYCEE_FUNCTIONS: list[LyceeFunction]`, where `LyceeFunction` is a dataclass with `name`, `signature`, `description` (French) and `example`.
+  - `class LyceeHelpDialog(QDialog)`:
+    - window title `Aide lycee`
+    - a search field, a function list on the left, and HTML details on the right
+    - `select(name: str) -> bool`
+- **Preferences** (Outils → Options…, and Affichage → Styles… for the theme):
+  - `preferences/model.py`: `@dataclass Preferences`:
+    - `font_size: int = 13`, clamped to 8–40
+    - `theme: str = "sombre"` (`"sombre"` or `"clair"`)
+    - `author: str = ""`. Empty means the login name is used in the new-file header.
+  - `preferences/dialog.py`: `class PreferencesDialog(QDialog)`, `__init__(self, prefs: Preferences, parent=None)`:
+    - window title `Options`
+    - `Taille de la police` (spin box), `Thème de l'éditeur` (`Sombre` / `Clair`), and `Nom de l'auteur (en-tête des nouveaux fichiers)`
+    - OK / Annuler
+    - `preferences() -> Preferences`: returns the edited values
+    - `focus_theme() -> None`: puts the focus on the theme choice, for Styles…
+  - The leader persists the values in `settings.py`: don't touch it.
+
+## 8. `completion`: jedi completion in the editor and the console (`src/edupymac/completion/`)
+
+EduPython: **Tab** completes, and the popup shows the docstring beside the list (for example after `import random` / `random.`). A calltip appears after `(`. `jedi` is already a dependency.
+
+- `completion/engine.py`:
+  - `@dataclass(frozen=True) class Completion`:
+    - `name: str`
+    - `complete: str`: the text to insert after the cursor
+    - `type: str`: jedi's type, such as `"function"`, `"module"` or `"keyword"`
+    - `signature: str`
+    - `docstring: str`
+  - `complete(source: str, line: int, column: int, path: str | None = None, extra_names: Sequence[tuple[str, str]] = ()) -> list[Completion]`:
+    - `line` is 1-based; `column` is the 0-based character offset in that line, as in jedi
+    - `extra_names` are `(name, type)` pairs from the runtime namespace. They are added if they match the typed prefix and jedi doesn't already return them.
+    - Never raises: returns `[]` on any jedi error.
+  - `signature_help(source, line, column, path=None) -> str | None`: e.g. `"carre(x)"`, followed by the first line of the docstring.
+  - `class CompletionEngine(QObject)`:
+    - jedi runs in a worker `QThread` and never blocks the UI
+    - `request(request_id: int, source, line, column, path=None, extra_names=()) -> None`, answered by the signal `completions_ready(int, list)`
+    - `request_signature(request_id, source, line, column, path=None) -> None`, answered by `signature_ready(int, object)`, where the object is a `str` or `None`
+    - `shutdown() -> None`
+- `completion/popup.py`: `class CompletionPopup(QFrame)`:
+  - a tool-window popup with a list showing the name and type icon, and a docstring pane beside it
+  - `show_completions(items: list[Completion], global_pos: QPoint) -> None`
+  - Up/Down navigate. Enter and Tab accept, emitting `accepted(Completion)`. Esc closes.
+  - `filter(prefix: str) -> None`: called as the user keeps typing; it closes itself when nothing matches
+- `completion/editor.py`: `class EditorCompleter(QObject)`, `__init__(self, engine, parent=None)`:
+  - `attach(editor: CodeEditor) -> None` and `detach(editor) -> None`, using an event filter. Don't change the editor package.
+  - **Tab** opens completion when there is no selection and the character before the cursor is an identifier character or `.`. Otherwise Tab is left to the editor, which indents.
+  - Typing `.` opens completion after 250 ms.
+  - Typing `(` shows the signature as a QScintilla calltip (`SCI_CALLTIPSHOW`).
+  - A single match is inserted directly.
+  - A reply whose id is not the latest request is ignored.
+- `completion/console.py`: `class ConsoleCompleter(QObject)`, `__init__(self, engine, parent=None)`:
+  - `attach(console: ConsoleWidget) -> None`: Tab completes the current input line
+  - Read the input as the text after the console's public `PROMPT` / `CONTINUATION_PROMPT` in the last block, and insert with `textCursor()`. Don't change the console package.
+  - The jedi source is the import lines of the console `history()`, followed by the current line.
+  - `set_namespace(items: list[dict]) -> None`: the backend `variables` items (`name`, `type`), passed as `extra_names`
