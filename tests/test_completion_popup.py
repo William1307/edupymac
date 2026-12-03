@@ -120,3 +120,21 @@ def test_set_details_for_other_item_leaves_pane_alone(qtbot):
     assert popup.docstring_text() == before
     QTest.keyClick(popup, Qt.Key.Key_Down)
     assert "Deuxième." in popup.docstring_text()
+
+
+def test_type_labels_are_french():
+    from edupymac.completion.popup import type_label
+
+    assert type_label("function") == "fonction"
+    assert type_label("statement") == ""
+    assert type_label("unknown") == "unknown"
+
+
+def test_doc_text_does_not_repeat_the_signature():
+    from edupymac.completion.popup import doc_text
+
+    sig = "getrandbits(k: int, /) -> int"
+    assert (
+        doc_text("getrandbits", sig, sig + "\n\nGenerates an int.") == sig + "\n\nGenerates an int."
+    )
+    assert doc_text("x", "", "") == "x"
