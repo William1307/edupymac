@@ -28,3 +28,24 @@ def test_recent_files_dedup_and_limit(settings):
 def test_single_recent_file_round_trip(settings):
     settings.add_recent_file("/only.py")
     assert settings.recent_files() == ["/only.py"]
+
+
+def test_theme_defaults_to_sombre_and_persists(settings, qtbot):
+    assert settings.theme() == "sombre"
+    with qtbot.waitSignal(settings.theme_changed) as blocker:
+        settings.set_theme("clair")
+    assert blocker.args == ["clair"]
+    assert settings.theme() == "clair"
+
+
+def test_unknown_theme_is_rejected(settings):
+    import pytest
+
+    with pytest.raises(ValueError):
+        settings.set_theme("rose")
+
+
+def test_author_is_stripped(settings):
+    assert settings.author() == ""
+    settings.set_author("  Ada  ")
+    assert settings.author() == "Ada"

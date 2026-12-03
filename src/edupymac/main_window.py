@@ -42,6 +42,7 @@ from edupymac.console import ConsoleWidget
 from edupymac.editor import EditorTabs
 from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
+from edupymac.tools import OutputPanel
 
 PYTHON_DOCS_URL = "https://docs.python.org/fr/3/"
 NOT_YET = "Bientôt disponible"
@@ -162,17 +163,18 @@ class MainWindow(QMainWindow):
 
         # Imported here: the controllers import this module for type hints.
         from edupymac.editing import EditingController
+        from edupymac.extras import ExtrasController
         from edupymac.running import RunController
 
         self.editing = EditingController(self)
         self.running = RunController(self)
+        self.extras = ExtrasController(self)
         self._mark_unimplemented_actions()
 
         self.settings.font_size_changed.connect(self._apply_font_size)
         self.settings.recent_files_changed.connect(self._rebuild_recent_menu)
         self._apply_font_size(self.settings.font_size())
         self._rebuild_recent_menu()
-        self._rebuild_examples_menu()
 
         self._default_state = self.saveState()
         self._restore_layout()
@@ -231,6 +233,9 @@ class MainWindow(QMainWindow):
         if name == "console":
             self.console = ConsoleWidget()
             return self.console
+        if name == "output":
+            self.output_panel = OutputPanel()
+            return self.output_panel
         return None
 
     def _build_docks(self) -> None:
@@ -396,13 +401,6 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction("Effacer la liste", self.settings.clear_recent_files)
 
-    def _rebuild_examples_menu(self) -> None:
-        menu = self.menus["examples"]
-        menu.clear()
-        empty = menu.addAction("(bientôt disponibles)")
-        empty.setEnabled(False)
-
-    # --- behaviour -----------------------------------------------------
     def set_engine_state(self, state: str) -> None:
         """Colour the interpreter light: inactive, ready, busy or error."""
         labels = {"inactive": "inactif", "ready": "prêt", "busy": "en cours", "error": "erreur"}
@@ -465,4 +463,5 @@ class MainWindow(QMainWindow):
         self.settings.save_window(self.saveGeometry(), self.saveState())
         self.editing.shutdown()
         self.running.shutdown()
+        self.extras.shutdown()
         super().closeEvent(event)

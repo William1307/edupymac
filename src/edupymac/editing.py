@@ -90,6 +90,7 @@ class EditingController(QObject):
         self.tabs.file_saved.connect(window.settings.add_recent_file)
         self.tabs.file_saved.connect(lambda _p: self._update_title())
         self.tabs.zoom_requested.connect(self._zoom)
+        window.settings.theme_changed.connect(self._apply_theme)
         window.console.zoom_requested.connect(self._zoom)
 
         window.file_explorer.file_activated.connect(self.open_path)
@@ -111,9 +112,19 @@ class EditingController(QObject):
             )
             if not ok:
                 return None
-        editor = self.tabs.new_document(templates.render(template))
+        author = self.w.settings.author() or None
+        editor = self.tabs.new_document(templates.render(template, user=author))
         self._prepare(editor)
         editor.go_to_line(templates.cursor_line(template))
+        editor.setFocus()
+        return editor
+
+    def open_text(self, text: str, title: str | None = None) -> CodeEditor:
+        """Open ``text`` as a new untitled document (used for the examples)."""
+        editor = self.tabs.new_document(text, title)
+        editor.setModified(False)
+        self._prepare(editor)
+        editor.go_to_line(1)
         editor.setFocus()
         return editor
 
@@ -138,6 +149,7 @@ class EditingController(QObject):
     def _prepare(self, editor: CodeEditor) -> None:
         """Apply the user's font size and hook the outline refresh, once per editor."""
         editor.set_font_size(self.w.settings.font_size())
+        editor.set_theme(self.w.settings.theme())
         if not editor.property("edupymac_wired"):
             editor.setProperty("edupymac_wired", True)
             editor.textChanged.connect(lambda e=editor: self._on_text_changed(e))
@@ -269,6 +281,10 @@ class EditingController(QObject):
         self.w.setWindowTitle(f"{name} — {APP_NAME}")
         self.w.setWindowFilePath(str(path) if path else "")
         self.w.setWindowModified(editor.isModified())
+
+    def _apply_theme(self, theme: str) -> None:
+        for editor in self.tabs.editors():
+            editor.set_theme(theme)
 
     def _zoom(self, step: int) -> None:
         self.w.settings.set_font_size(self.w.settings.font_size() + step)

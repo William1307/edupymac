@@ -1,4 +1,4 @@
-"""Persistent user settings (window layout, font size, recent files)."""
+"""Persistent user settings (window layout, font size, theme, author, recent files)."""
 
 from PyQt6.QtCore import QByteArray, QObject, QSettings, pyqtSignal
 
@@ -8,12 +8,15 @@ DEFAULT_FONT_SIZE = 13
 MIN_FONT_SIZE = 8
 MAX_FONT_SIZE = 40
 MAX_RECENT_FILES = 10
+THEMES = ("sombre", "clair")
+DEFAULT_THEME = "sombre"  # EduPython's default, "pour protéger les yeux"
 
 
 class Settings(QObject):
     """Typed access to QSettings. Emits signals when values the UI reacts to change."""
 
     font_size_changed = pyqtSignal(int)
+    theme_changed = pyqtSignal(str)
     recent_files_changed = pyqtSignal()
 
     def __init__(self, qsettings: QSettings | None = None, parent: QObject | None = None):
@@ -52,6 +55,26 @@ class Settings(QObject):
             return
         self._s.setValue("editor/font_size", size)
         self.font_size_changed.emit(size)
+
+    # --- theme and author ----------------------------------------------
+    def theme(self) -> str:
+        value = str(self._s.value("editor/theme", DEFAULT_THEME))
+        return value if value in THEMES else DEFAULT_THEME
+
+    def set_theme(self, theme: str) -> None:
+        if theme not in THEMES:
+            raise ValueError(f"Unknown theme: {theme!r}")
+        if theme == self.theme():
+            return
+        self._s.setValue("editor/theme", theme)
+        self.theme_changed.emit(theme)
+
+    def author(self) -> str:
+        """Name for the new-file header; empty means the login name."""
+        return str(self._s.value("editor/author", "")).strip()
+
+    def set_author(self, author: str) -> None:
+        self._s.setValue("editor/author", author.strip())
 
     # --- recent files --------------------------------------------------
     def recent_files(self) -> list[str]:
