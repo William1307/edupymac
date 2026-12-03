@@ -97,17 +97,39 @@ def test_toolbar_has_search_box(window):
     assert window.search_box.placeholderText() == "Rechercher"
 
 
-def test_phase1_actions_enabled_others_disabled(window):
+# Usable with no document open and before the interpreter has started.
+ALWAYS_ENABLED = {
+    "new",
+    "open",
+    "undo",
+    "redo",
+    "cut",
+    "copy",
+    "paste",
+    "select_all",
+    "find",
+    "quit",
+    "zoom_in",
+    "zoom_out",
+    "zoom_reset",
+    "reset_layout",
+    "help_python",
+    "about",
+}
+NOT_YET_IMPLEMENTED = {"print", "debug", "step_into", "sqlite_browser", "preferences", "styles"}
+
+
+def test_enabled_actions_without_a_document(window):
     enabled = {k for k, a in window.commands.items() if a.isEnabled()}
-    assert enabled == {
-        "quit",
-        "zoom_in",
-        "zoom_out",
-        "zoom_reset",
-        "reset_layout",
-        "help_python",
-        "about",
-    }
+    assert enabled == ALWAYS_ENABLED
+
+
+def test_unimplemented_actions_stay_disabled_with_a_tooltip(window):
+    window.editing.new_file("Python")
+    for action_id in NOT_YET_IMPLEMENTED:
+        action = window.commands[action_id]
+        assert not action.isEnabled()
+        assert "bientôt disponible" in action.toolTip()
 
 
 def test_zoom_changes_and_persists_font_size(window, settings):
