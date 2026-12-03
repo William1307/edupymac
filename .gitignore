@@ -8,3 +8,5 @@ dist/
 logs/
 .DS_Store
 docs/edupython/local/
+.claude/worktrees/
+.claude/settings.local.json
