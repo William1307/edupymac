@@ -132,7 +132,7 @@ class PythonClient(QObject):
         process.finished.connect(lambda _code, _status, p=process: self._on_process_ended(p))
         process.errorOccurred.connect(lambda err, p=process: self._on_process_error(p, err))
         self._process = process
-        process.start(self._python, ["-u", str(_RUNNER), sock_path])
+        process.start(self._python, ["-u", "-P", str(_RUNNER), sock_path])
 
     def _teardown(self) -> None:
         """Release the process, socket and temp dir. Late signals from them are ignored."""

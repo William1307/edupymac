@@ -27,7 +27,7 @@ class Harness:
         server.bind(self.sock_path)
         server.listen(1)
         self.proc = subprocess.Popen(
-            [sys.executable, "-u", runner_module.__file__, self.sock_path],
+            [sys.executable, "-u", "-P", runner_module.__file__, self.sock_path],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
@@ -323,3 +323,42 @@ def test_rerun_picks_up_edited_sibling_module(runner, tmp_path):
     assert text_of(runner.run_cmd({"cmd": "run", "path": path})).strip() == "1"
     helper.write_text("VALUE = 2\n", encoding="utf-8")
     assert text_of(runner.run_cmd({"cmd": "run", "path": path})).strip() == "2"
+
+
+def test_variables_repr_of_huge_container_is_bounded(runner):
+    events = runner.run_cmd({"cmd": "exec", "code": "big = list(range(10_000_000))"})
+    items = {i["name"]: i for i in next(e for e in events if e["ev"] == "variables")["items"]}
+    assert items["big"]["type"] == "list"
+    assert len(items["big"]["repr"]) <= 200
+    assert items["big"]["repr"].startswith("[0, 1, 2")
+
+
+def test_variables_do_not_repr_every_element_of_a_container(runner):
+    setup = (
+        "class C:\n    calls = 0\n    def __repr__(self):\n"
+        "        C.calls += 1\n        return 'c'\n\n"
+        "items = [C() for _ in range(5000)]\n"
+    )
+    runner.run_cmd({"cmd": "exec", "code": setup})
+    events = runner.run_cmd({"cmd": "exec", "code": "print(C.calls)"})
+    assert int(text_of(events)) < 100  # reprlib shows a few dozen elements, not 5000
+
+
+def test_sys_path_keeps_one_user_folder_and_the_stdlib(runner, tmp_path):
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    script = "import sys, json\nprint(sys.path[0])\nprint(len(sys.path))\n"
+    out1 = text_of(runner.run_cmd({"cmd": "run", "path": write_script(first, script)})).split()
+    out2 = text_of(runner.run_cmd({"cmd": "run", "path": write_script(second, script)})).split()
+    assert os.path.realpath(out1[0]) == os.path.realpath(first)
+    assert os.path.realpath(out2[0]) == os.path.realpath(second)
+    assert out1[1] == out2[1]  # the previous folder was replaced, not accumulated
+
+
+def test_variables_repr_failure_falls_back(runner):
+    code = "class Bad:\n    def __repr__(self):\n        raise RuntimeError\n\nbad = Bad()\n"
+    events = runner.run_cmd({"cmd": "exec", "code": code})
+    items = {i["name"]: i for i in next(e for e in events if e["ev"] == "variables")["items"]}
+    assert items["bad"]["repr"] == "<repr() a échoué>"

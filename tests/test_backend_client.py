@@ -18,6 +18,14 @@ def client(qtbot):
     c.shutdown()
 
 
+def test_backend_folder_is_not_on_sys_path_before_first_run(qtbot, client):
+    rec = collect(client)
+    finished_ok(qtbot, client, lambda: client.run_code("import sys; print(sys.path[0])"))
+    assert "backend" not in stdout_text(rec)
+    finished_ok(qtbot, client, lambda: client.run_code("import protocol"))
+    assert rec["exc"][-1]["type"] == "ModuleNotFoundError"
+
+
 def write_script(tmp_path, body, name="script.py"):
     path = tmp_path / name
     path.write_text(textwrap.dedent(body), encoding="utf-8")

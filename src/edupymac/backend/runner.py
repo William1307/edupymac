@@ -1,8 +1,8 @@
 """The process that runs student code. Standard library only: no Qt, no edupymac imports.
 
-Started by the IDE as ``python -u runner.py <socket path>``. User code runs on the
-**main thread** (tkinter, turtle and matplotlib need it on macOS); a reader thread
-receives commands from the IDE socket and queues them.
+Started by the IDE as ``python -u -P runner.py <socket path>`` (``-P`` keeps this folder off
+``sys.path``). User code runs on the **main thread** (tkinter, turtle and matplotlib need it
+on macOS); a reader thread receives commands from the IDE socket and queues them.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import importlib.util
 import io
 import os
 import queue
+import reprlib
 import socket
 import sys
 import threading
@@ -22,6 +23,31 @@ import types
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _RUNNER_FILE = os.path.abspath(__file__)
 _MAX_REPR = 200
+_REPR_FAILED = "<repr() a échoué>"
+
+
+class _BoundedRepr(reprlib.Repr):
+    """``reprlib.Repr`` that never walks a whole huge container, and reports failing reprs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.maxlevel = 3
+        self.maxlist = self.maxtuple = self.maxset = self.maxfrozenset = 30
+        self.maxdict = self.maxdeque = self.maxarray = 30
+        self.maxstring = self.maxother = _MAX_REPR
+
+    def repr_instance(self, x: object, level: int) -> str:
+        try:
+            text = repr(x)
+        except Exception:  # noqa: BLE001
+            return _REPR_FAILED
+        if len(text) <= self.maxother:
+            return text
+        keep = max((self.maxother - 3) // 2, 0)
+        return text[:keep] + "..." + text[len(text) - keep :]
+
+
+_REPR = _BoundedRepr()
 
 
 def _load_protocol():
@@ -45,6 +71,7 @@ class Runner:
         self._replies: queue.Queue = queue.Queue()
         self._namespace: dict = {"__name__": "__main__"}
         self._pending: list[str] = []  # lines of an incomplete console statement
+        self._user_dir: str | None = None  # folder of the last run file, first on sys.path
         self._baseline_modules = set(sys.modules)
         self._library_roots = tuple(
             os.path.realpath(p) for p in {sys.prefix, sys.base_prefix, sys.exec_prefix}
@@ -118,10 +145,11 @@ class Runner:
             self._reload_user_modules()
             folder = os.path.dirname(os.path.abspath(path))
             os.chdir(folder)
-            if sys.path:
-                sys.path[0] = folder
-            else:
-                sys.path.insert(0, folder)
+            # With -P nothing of ours is on sys.path[0]: replace only the previous run's folder.
+            if self._user_dir in sys.path:
+                sys.path.remove(self._user_dir)
+            sys.path.insert(0, folder)
+            self._user_dir = folder
             sys.argv = [path]
             self._namespace = {"__name__": "__main__", "__file__": path}
             with open(path, "rb") as handle:
@@ -179,9 +207,9 @@ class Runner:
             if isinstance(value, types.ModuleType):
                 continue
             try:
-                text = repr(value)
+                text = _REPR.repr(value)
             except Exception:  # noqa: BLE001
-                text = "<repr() a échoué>"
+                text = _REPR_FAILED
             items.append({"name": name, "type": type(value).__name__, "repr": text[:_MAX_REPR]})
         return items
 
