@@ -1,8 +1,11 @@
 """Wire format shared by the IDE and the runner: newline-delimited UTF-8 JSON.
 
-Commands (IDE -> runner): ``run``, ``exec``, ``input_reply``.
+Commands (IDE -> runner): ``run``, ``exec``, ``input_reply``, and for the debugger
+``debug`` (path, breakpoints), ``set_breakpoints`` (path, lines), ``step`` (mode: into, over,
+out, continue), ``run_to`` (path, line), ``set_watches`` (expressions), ``debug_quit``.
 Events (runner -> IDE): ``ready``, ``output``, ``input_request``, ``more``,
-``exception``, ``done``, ``variables``. See ``docs/agents/CONTRACTS.md``.
+``exception``, ``done``, ``variables``, and ``paused`` (file, line, frames, locals, globals,
+watches, exception). See ``docs/agents/CONTRACTS.md``.
 
 This module is stdlib only: the runner imports it without Qt.
 """

@@ -50,14 +50,22 @@ class _BoundedRepr(reprlib.Repr):
 _REPR = _BoundedRepr()
 
 
-def _load_protocol():
-    """Load the sibling protocol.py by path, so no package import is needed."""
+def _load_sibling(name: str):
+    """Load a sibling module by path, so no package import is needed."""
     spec = importlib.util.spec_from_file_location(
-        "_edupymac_protocol", os.path.join(_HERE, "protocol.py")
+        f"_edupymac_{name}", os.path.join(_HERE, f"{name}.py")
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _load_protocol():
+    return _load_sibling("protocol")
+
+
+def _under(path: str, roots: tuple[str, ...]) -> bool:
+    return any(path == root or path.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
 
 
 class Runner:
@@ -76,6 +84,14 @@ class Runner:
         self._library_roots = tuple(
             os.path.realpath(p) for p in {sys.prefix, sys.base_prefix, sys.exec_prefix}
         )
+        self._student_cache: dict[str, bool] = {}
+        self._watches: list[str] = []
+        self._paused = threading.Event()  # set while the main thread waits in a pause
+        self._pause_frame = None  # the frame the user is looking at while paused
+        self._pause_line = 0
+        self._pause_exception: dict | None = None
+        self._debugger = _load_sibling("debugger")
+        self._bdb = self._debugger.StudentBdb(self._is_student_file, self._debug_pause)
 
     # ------------------------------------------------------------------ transport
     def send(self, msg: dict) -> None:
@@ -97,8 +113,21 @@ class Runner:
                 os._exit(0)  # the IDE closed the connection: never linger as an orphan
             messages, buffer = self._protocol.decode_lines(buffer + chunk)
             for msg in messages:
-                target = self._replies if msg.get("cmd") == "input_reply" else self._commands
-                target.put(msg)
+                self._route(msg)
+
+    def _route(self, msg: dict) -> None:
+        """Queue a command. A few are handled right away: they must work while code runs."""
+        cmd = msg.get("cmd")
+        if cmd == "input_reply":
+            self._replies.put(msg)
+        elif cmd == "set_breakpoints":
+            self._bdb.set_file_breakpoints(msg["path"], msg.get("lines", []))
+        elif cmd == "set_watches":
+            self._watches = [str(e) for e in msg.get("expressions", [])]
+            if self._paused.is_set():
+                self._commands.put(msg)  # the main thread re-sends the pause state
+        else:
+            self._commands.put(msg)
 
     # ------------------------------------------------------------------ streams
     def _install_io(self) -> None:
@@ -137,28 +166,35 @@ class Runner:
             self._run_file(msg["path"])
         elif cmd == "exec":
             self._exec(msg.get("code", ""))
+        elif cmd == "debug":
+            self._pending.clear()
+            self._debug_file(msg["path"], msg.get("breakpoints", {}))
 
     # ------------------------------------------------------------------ run
     def _run_file(self, path: str) -> None:
         ok = True
         try:
-            self._reload_user_modules()
-            folder = os.path.dirname(os.path.abspath(path))
-            os.chdir(folder)
-            # With -P nothing of ours is on sys.path[0]: replace only the previous run's folder.
-            if self._user_dir in sys.path:
-                sys.path.remove(self._user_dir)
-            sys.path.insert(0, folder)
-            self._user_dir = folder
-            sys.argv = [path]
-            self._namespace = {"__name__": "__main__", "__file__": path}
-            with open(path, "rb") as handle:
-                source = handle.read()
-            code = compile(source, path, "exec")
+            code = self._prepare(path)
             exec(code, self._namespace)
         except BaseException as exc:  # noqa: BLE001 - everything user code raises
             ok = self._report(exc)
         self._finish(ok)
+
+    def _prepare(self, path: str):
+        """Set up a fresh ``__main__`` for ``path`` and return its compiled code."""
+        self._reload_user_modules()
+        folder = os.path.dirname(os.path.abspath(path))
+        os.chdir(folder)
+        # With -P nothing of ours is on sys.path[0]: replace only the previous run's folder.
+        if self._user_dir in sys.path:
+            sys.path.remove(self._user_dir)
+        sys.path.insert(0, folder)
+        self._user_dir = folder
+        sys.argv = [path]
+        self._namespace = {"__name__": "__main__", "__file__": path}
+        with open(path, "rb") as handle:
+            source = handle.read()
+        return compile(source, path, "exec")
 
     def _reload_user_modules(self) -> None:
         """Forget modules the student imported, so edited files are read again."""
@@ -180,11 +216,123 @@ class Runner:
                     self.send({"ev": "more"})
                     return
                 self._pending.clear()
-            exec(compiled, self._namespace)
+            frame = self._pause_frame
+            if frame is None:
+                exec(compiled, self._namespace)
+            else:
+                # Paused: run in the frame being looked at, without tracing the console code.
+                sys.settrace(None)
+                try:
+                    exec(compiled, frame.f_globals, frame.f_locals)
+                finally:
+                    sys.settrace(self._bdb.trace_dispatch)
         except BaseException as exc:  # noqa: BLE001
             self._pending.clear()
             ok = self._report(exc)
+        if self._pause_frame is not None:
+            self._flush_streams()
+            self._send_paused()  # still paused: refresh the variables instead of ``done``
+            return
         self._finish(ok)
+
+    # ------------------------------------------------------------------ debugger
+    def _is_student_file(self, filename: str) -> bool:
+        """True for the student's own files: not the runner, the stdlib or site-packages."""
+        known = self._student_cache.get(filename)
+        if known is None:
+            known = bool(filename) and not filename.startswith("<")
+            if known:
+                real = os.path.realpath(filename)
+                known = not _under(real, self._library_roots) and not _under(real, (_HERE,))
+            self._student_cache[filename] = known
+        return known
+
+    def _debug_file(self, path: str, breakpoints: dict) -> None:
+        ok = True
+        try:
+            code = self._prepare(path)
+            self._bdb.run_student(code, self._namespace, breakpoints)
+        except self._debugger.DebugQuit:
+            ok = False
+        except BaseException as exc:  # noqa: BLE001
+            ok = self._debug_error(exc)
+        self._finish(ok)
+
+    def _debug_error(self, exc: BaseException) -> bool:
+        """An error ended the debug run: stop on its line first, then report it as usual."""
+        if not isinstance(exc, (SystemExit, KeyboardInterrupt)):
+            entries = [
+                (tb.tb_frame, tb.tb_lineno)
+                for tb in _walk_tb(exc.__traceback__)
+                if self._is_student_file(tb.tb_frame.f_code.co_filename)
+            ]
+            if entries:
+                frame, line = entries[-1]
+                info = {"type": type(exc).__name__, "message": str(exc)}
+                msg = self._debug_pause(frame, line, info)
+                if msg.get("cmd") == "debug_quit":
+                    return False
+        return self._report(exc)
+
+    def _debug_pause(self, frame, line: int | None = None, exception: dict | None = None) -> dict:
+        """Tell the IDE we are paused and wait for the command that resumes the run."""
+        self._pause_frame = frame
+        self._pause_line = line if line is not None else frame.f_lineno
+        self._pause_exception = exception
+        self._flush_streams()
+        self._send_paused()
+        self._paused.set()
+        try:
+            while True:
+                try:
+                    msg = self._commands.get()
+                except KeyboardInterrupt:
+                    return {"cmd": "debug_quit"}
+                cmd = msg.get("cmd")
+                if cmd == "exec":
+                    self._exec(msg.get("code", ""))
+                elif cmd == "set_watches":
+                    self._send_paused()
+                elif cmd in ("step", "run_to", "debug_quit"):
+                    return msg
+        finally:
+            self._paused.clear()
+            self._pause_frame = None
+            self._pause_exception = None
+
+    def _send_paused(self) -> None:
+        frame = self._pause_frame
+        frames = []
+        walker = frame
+        while walker is not None:
+            name = walker.f_code.co_filename
+            if self._is_student_file(name):
+                frames.append(
+                    {"file": name, "line": walker.f_lineno, "function": walker.f_code.co_name}
+                )
+            walker = walker.f_back
+        frames.reverse()
+        frames[-1]["line"] = self._pause_line
+        self.send(
+            {
+                "ev": "paused",
+                "file": frame.f_code.co_filename,
+                "line": self._pause_line,
+                "frames": frames,
+                "locals": self._format_namespace(frame.f_locals),
+                "globals": self._format_namespace(frame.f_globals),
+                "watches": [self._watch(expr, frame) for expr in self._watches],
+                "exception": self._pause_exception,
+            }
+        )
+
+    @staticmethod
+    def _watch(expr: str, frame) -> dict:
+        try:
+            text = _REPR.repr(eval(expr, frame.f_globals, frame.f_locals))[:_MAX_REPR]
+        except BaseException as exc:  # noqa: BLE001
+            text = f"<erreur: {type(exc).__name__}>"
+        return {"expr": expr, "repr": text}
 
     # ------------------------------------------------------------------ results
     def _finish(self, ok: bool) -> None:
@@ -200,8 +348,12 @@ class Runner:
                 pass
 
     def _variables(self) -> list[dict]:
+        return self._format_namespace(self._namespace)
+
+    @staticmethod
+    def _format_namespace(namespace: dict) -> list[dict]:
         items = []
-        for name, value in list(self._namespace.items()):
+        for name, value in list(namespace.items()):
             if name.startswith("__") and name.endswith("__"):
                 continue
             if isinstance(value, types.ModuleType):
@@ -248,6 +400,12 @@ class Runner:
             }
         )
         return False
+
+
+def _walk_tb(tb):
+    while tb is not None:
+        yield tb
+        tb = tb.tb_next
 
 
 class _Stream(io.TextIOBase):
