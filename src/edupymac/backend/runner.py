@@ -201,9 +201,7 @@ class Runner:
             for f in traceback.extract_tb(exc.__traceback__)
             if os.path.abspath(f.filename) != _RUNNER_FILE
         ]
-        listing = [
-            {"file": f.filename, "line": f.lineno or 0, "function": f.name} for f in frames
-        ]
+        listing = [{"file": f.filename, "line": f.lineno or 0, "function": f.name} for f in frames]
         if isinstance(exc, SyntaxError) and exc.lineno:
             listing.append(
                 {"file": exc.filename or "<console>", "line": exc.lineno, "function": "<module>"}

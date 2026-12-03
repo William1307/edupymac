@@ -1,10 +1,10 @@
 """Runner tests: a real runner subprocess driven over a plain Unix socket (no Qt)."""
 
 import os
+import shutil
 import signal
 import socket
 import subprocess
-import shutil
 import sys
 import tempfile
 import textwrap
