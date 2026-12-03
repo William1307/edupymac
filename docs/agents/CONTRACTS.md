@@ -260,6 +260,14 @@ Runner rules:
 - `run_code` is also allowed while `"paused"`, and the state stays `"paused"`.
 - `stop()` while paused sends `debug_quit`. The run then ends with `finished(False)`, with no `exception_raised`. While `"busy"` in a debug run, `stop()` keeps today's behaviour: SIGINT, then kill.
 
+Decided during review of PR #19:
+- `debug_file` sends the remembered watches with `set_watches` just before `debug`.
+- `set_breakpoints` and `set_watches` are handled on the runner's reader thread, so they work mid-run.
+- Step out pauses on the next line of the nearest student caller. With no student caller, it behaves like resume.
+- `debug_quit` at an exception pause ends with `done(false)` and no `exception` event.
+- While paused, `exec` runs with tracing off, and `needs_more` keeps the state `"paused"`.
+- `stop()` while paused also arms the 2 s kill fallback.
+
 ### `debugview/` package
 - `class CallStackPanel(QTreeWidget)`:
   - columns `Fonction`, `Fichier` (file name only), `Ligne`

@@ -152,6 +152,7 @@ class EditingController(QObject):
         editor.set_theme(self.w.settings.theme())
         if not editor.property("edupymac_wired"):
             editor.setProperty("edupymac_wired", True)
+            self.w.editor_completer.attach(editor)
             editor.textChanged.connect(lambda e=editor: self._on_text_changed(e))
             editor.breakpoints_changed.connect(self._update_title)
         self._update_central_and_title()

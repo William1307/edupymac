@@ -27,6 +27,34 @@ _ICONS = {
 _DEFAULT_ICON = QStyle.StandardPixmap.SP_FileDialogDetailedView
 
 
+# jedi's type names, as shown to students (French UI).
+TYPE_LABELS = {
+    "function": "fonction",
+    "class": "classe",
+    "module": "module",
+    "keyword": "mot-clé",
+    "instance": "variable",
+    "statement": "",  # jedi's catch-all (e.g. random.randint): saying nothing beats "statement"
+    "param": "paramètre",
+    "property": "propriété",
+    "path": "fichier",
+}
+
+
+def type_label(kind: str) -> str:
+    """French label for a jedi completion type."""
+    return TYPE_LABELS.get(kind, kind)
+
+
+def doc_text(name: str, signature: str, docstring: str) -> str:
+    """Docstring pane text: the signature, then the docstring without a repeated signature."""
+    head = signature or name
+    body = docstring.strip()
+    if signature and body.startswith(signature):
+        body = body[len(signature) :].strip()
+    return f"{head}\n\n{body}" if body else head
+
+
 class CompletionPopup(QFrame):
     """Floating list of completions. It never takes focus: owners forward keys to it."""
 
@@ -137,7 +165,8 @@ class CompletionPopup(QFrame):
         self._list.clear()
         style = QApplication.style()
         for c in items:
-            suffix = f"  {c.type}" if c.type else ""
+            label = type_label(c.type)
+            suffix = f"  {label}" if label else ""
             item = QListWidgetItem(
                 style.standardIcon(_ICONS.get(c.type, _DEFAULT_ICON)), c.name + suffix
             )
@@ -160,5 +189,4 @@ class CompletionPopup(QFrame):
                 self._requested.add(c.name)
                 self.details_requested.emit(c)
             return
-        head = c.signature or c.name
-        self._doc.setPlainText(f"{head}\n\n{c.docstring}" if c.docstring else head)
+        self._doc.setPlainText(doc_text(c.name, c.signature, c.docstring))

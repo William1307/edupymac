@@ -18,9 +18,9 @@ matplotlib, sympy, pillow, opencv and Jupyter.
 | 1 | Skeleton: EduPython layout, menus and shortcuts, status bar, layout persistence | ✅ |
 | 2 | Code editor (QScintilla tabs, open/save, search) | ✅ |
 | 3 | Run in a separate Python process (output, `input()`, stop) | ✅ |
-| 4 | Interactive console | ✅ (completion still to come) |
-| 5 | Debugger, variables, watches, call stack | Variables ✅, debugger — |
-| 6 | Completion, templates, examples, `lycee` help, external tool launchers (Jupyter, DB Browser for SQLite…) | templates ✅, rest — |
+| 4 | Interactive console | ✅ |
+| 5 | Debugger, variables, watches, call stack | ✅ |
+| 6 | Completion, templates, examples, `lycee` help, external tool launchers (Jupyter, DB Browser for SQLite…) | ✅ |
 | 7 | Packaged `.app` / DMG with the scientific libraries | — |
 
 ## Develop

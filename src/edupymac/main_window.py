@@ -38,6 +38,7 @@ from PyQt6.QtWidgets import (
 
 from edupymac import APP_NAME, __version__
 from edupymac.actions import MENUS, ActionSpec, MenuItem, SubMenuSpec
+from edupymac.completion import CompletionEngine, ConsoleCompleter, EditorCompleter
 from edupymac.console import ConsoleWidget
 from edupymac.debugview import CallStackPanel, WatchesPanel
 from edupymac.editor import EditorTabs
@@ -174,10 +175,17 @@ class MainWindow(QMainWindow):
         from edupymac.extras import ExtrasController
         from edupymac.running import RunController
 
+        # jedi completion: one engine (worker thread) shared by the editors and the console.
+        self.completion_engine = CompletionEngine(self)
+        self.editor_completer = EditorCompleter(self.completion_engine, self)
+        self.console_completer = ConsoleCompleter(self.completion_engine, self)
+        self.console_completer.attach(self.console)
+
         self.editing = EditingController(self)
         self.running = RunController(self)
         self.extras = ExtrasController(self)
         self.debugging = DebugController(self)
+        self.running.client.variables_changed.connect(self.console_completer.set_namespace)
         self._mark_unimplemented_actions()
 
         self.settings.font_size_changed.connect(self._apply_font_size)
@@ -485,4 +493,5 @@ class MainWindow(QMainWindow):
         self.editing.shutdown()
         self.running.shutdown()
         self.extras.shutdown()
+        self.completion_engine.shutdown()
         super().closeEvent(event)
