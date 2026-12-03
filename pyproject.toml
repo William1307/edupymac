@@ -38,3 +38,26 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.briefcase]
+project_name = "edupymac"
+bundle = "io.github.william1307"
+version = "0.1.0"
+url = "https://github.com/William1307/edupymac"
+author = "William1307"
+author_email = "133148666+William1307@users.noreply.github.com"
+
+[tool.briefcase.app.edupymac]
+formal_name = "edupymac"
+description = "Un environnement Python simple pour le lycée, inspiré d'EduPython"
+sources = ["src/edupymac"]
+requires = [
+    "pyqt6>=6.7",
+    "pyqt6-qscintilla>=2.14",
+    "jedi>=0.19",
+]
+# Students' programs run on a separate standalone Python with tkinter, added by
+# scripts/package_macos.sh (Briefcase's own Python has no tkinter).
+
+[tool.briefcase.app.edupymac.macOS]
+universal_build = false  # Apple Silicon only: half the size
