@@ -35,6 +35,16 @@ def type_text(console, text):
     QTest.keyClicks(console, text)
 
 
+def drain(qtbot, completer):
+    """Wait until the jedi worker has answered every earlier request (it answers in order)."""
+    with qtbot.waitSignal(
+        completer._engine.completions_ready,
+        timeout=10000,
+        check_params_cb=lambda request_id, _items: request_id == -1,
+    ):
+        completer._engine.request(-1, "", 1, 0)
+
+
 def test_tab_completes_unique_name(setup, qtbot):
     console, completer = setup
     type_text(console, "pri")
@@ -84,7 +94,7 @@ def test_multiple_matches_open_popup_then_enter_inserts(setup, qtbot):
 def test_tab_with_nothing_to_complete_does_not_open_popup(setup, qtbot):
     console, completer = setup
     QTest.keyClick(console, Qt.Key.Key_Tab)
-    qtbot.wait(100)
+    drain(qtbot, completer)
     assert not completer.popup.isVisible()
     assert last_line(console).startswith(">>>")
 
@@ -112,7 +122,7 @@ def test_detach_stops_handling(setup, qtbot):
     completer.detach(console)
     type_text(console, "pri")
     QTest.keyClick(console, Qt.Key.Key_Tab)
-    qtbot.wait(100)
+    drain(qtbot, completer)
     assert not completer.popup.isVisible()
     assert last_line(console).startswith(">>> pri")
     assert "print" not in last_line(console)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -23,6 +24,8 @@ class Completion:
 # Only the first candidates get their signature and docstring up front: computing them
 # for every candidate takes seconds on big modules. The rest is loaded on demand.
 EAGER_DETAILS = 20
+
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
 
 
 def _safe(call, default):
@@ -91,9 +94,8 @@ def _first_signature(completion) -> str:
 
 
 def _prefix_at(source: str, line: int, column: int) -> str:
-    lines = source.splitlines()
-    if source.endswith("\n"):
-        lines.append("")
+    # Split like jedi (\n, \r\n, \r only): str.splitlines also splits on \x0c,  ...
+    lines = _LINE_BREAK.split(source)
     if not 1 <= line <= len(lines):
         return ""
     text = lines[line - 1][:column]

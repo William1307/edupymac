@@ -19,15 +19,15 @@ from edupymac.backend.protocol import decode_lines, encode
 class Harness:
     """Speaks the IDE side of the protocol to a runner subprocess."""
 
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, runner_path=None):
         # AF_UNIX paths are limited to ~104 bytes on macOS: pytest's tmp_path is too long.
-        self.sock_dir = tempfile.mkdtemp(prefix="ep")
+        self.sock_dir = tempfile.mkdtemp(prefix="ep", dir="/tmp")
         self.sock_path = os.path.join(self.sock_dir, "r.sock")
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind(self.sock_path)
         server.listen(1)
         self.proc = subprocess.Popen(
-            [sys.executable, "-u", "-P", runner_module.__file__, self.sock_path],
+            [sys.executable, "-u", "-P", runner_path or runner_module.__file__, self.sock_path],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )

@@ -102,16 +102,7 @@ def test_missing_python_executable_reports_failure(qtbot, tmp_path):
     assert log.strip() != ""
 
 
-def test_install_while_running_is_ignored(qtbot, tmp_path):
-    python = make_script(tmp_path / "python", "sleep 0.3\n")
-    installer = PipInstaller(python)
-    done = []
-    installer.finished.connect(done.append)
-    installer.install(["a"])
-    installer.install(["b"])
-    qtbot.waitUntil(lambda: len(done) == 1, timeout=10000)
-    qtbot.wait(100)
-    assert done == [True]
+# Installing while running: see test_tools_edges.py (checks no second process ever starts).
 
 
 # --- dialog -----------------------------------------------------------------

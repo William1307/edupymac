@@ -39,7 +39,14 @@ def list_examples() -> list[Example]:
     for category in EXAMPLE_CATEGORIES:
         folder = _ROOT / _FOLDERS.get(category, category.lower())
         for path in sorted(folder.glob("*.py")):
-            first = path.read_text(encoding="utf-8").splitlines()[0]
-            title = first.removeprefix(_TITLE_PREFIX).strip()
-            found.append(Example(title, category, path))
+            found.append(Example(_title_of(path), category, path))
     return found
+
+
+def _title_of(path: Path) -> str:
+    """The ``# Titre :`` of line 1, or the file name when the file has none."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    first = lines[0] if lines else ""
+    if not first.startswith(_TITLE_PREFIX):
+        return path.stem
+    return first.removeprefix(_TITLE_PREFIX).strip() or path.stem

@@ -172,7 +172,8 @@ class PythonClient(QObject):
             "stdout": codecs.getincrementaldecoder("utf-8")("replace"),
             "stderr": codecs.getincrementaldecoder("utf-8")("replace"),
         }
-        self._sock_dir = tempfile.mkdtemp(prefix="edupy-")
+        # AF_UNIX paths are limited to 104 bytes on macOS; $TMPDIR can be longer than that.
+        self._sock_dir = tempfile.mkdtemp(prefix="edupy-", dir="/tmp")
         sock_path = os.path.join(self._sock_dir, "r.sock")
 
         server = QLocalServer(self)
