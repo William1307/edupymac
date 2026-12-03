@@ -170,7 +170,7 @@ class ConsoleWidget(QPlainTextEdit):
         cursor = QTextCursor(self.document())
         cursor.setPosition(self._input_start)
         cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
-        return cursor.selectedText().replace(" ", "\n")
+        return cursor.selectedText().replace("\u2029", "\n")
 
     def _replace_input(self, text: str) -> None:
         cursor = QTextCursor(self.document())

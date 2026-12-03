@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
 
     window = MainWindow()
     window.show()
+    window.running.start()
     return app.exec()
 
 

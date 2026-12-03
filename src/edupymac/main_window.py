@@ -8,6 +8,7 @@ The default layout follows EduPython (see docs/reference.md):
 """
 
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QSize, Qt, QUrl
@@ -29,14 +30,17 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QSizePolicy,
+    QStackedWidget,
     QStyle,
-    QTabWidget,
     QToolBar,
     QWidget,
 )
 
 from edupymac import APP_NAME, __version__
 from edupymac.actions import MENUS, ActionSpec, MenuItem, SubMenuSpec
+from edupymac.console import ConsoleWidget
+from edupymac.editor import EditorTabs
+from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
 
 PYTHON_DOCS_URL = "https://docs.python.org/fr/3/"
@@ -126,9 +130,15 @@ def monospace_font(size: int) -> QFont:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: Settings | None = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        parent: QWidget | None = None,
+        confirm_discard: Callable[[str], str] | None = None,
+    ):
         super().__init__(parent)
         self.settings = settings if settings is not None else Settings(parent=self)
+        self._confirm_discard = confirm_discard
         self.commands: dict[str, QAction] = {}
         self.menus: dict[str, QMenu] = {}
         self.docks: dict[str, QDockWidget] = {}
@@ -148,7 +158,15 @@ class MainWindow(QMainWindow):
         self._build_toolbar()
         self._build_status_bar()
         self._add_view_toggles()
-        self._connect_phase1_actions()
+        self._connect_window_actions()
+
+        # Imported here: the controllers import this module for type hints.
+        from edupymac.editing import EditingController
+        from edupymac.running import RunController
+
+        self.editing = EditingController(self)
+        self.running = RunController(self)
+        self._mark_unimplemented_actions()
 
         self.settings.font_size_changed.connect(self._apply_font_size)
         self.settings.recent_files_changed.connect(self._rebuild_recent_menu)
@@ -161,15 +179,11 @@ class MainWindow(QMainWindow):
 
     # --- construction --------------------------------------------------
     def _build_central(self) -> None:
-        self.tabs = QTabWidget(self)
-        self.tabs.setObjectName("editor_tabs")
-        self.tabs.setDocumentMode(True)
-        self.tabs.setTabsClosable(True)
-        self.tabs.setMovable(True)
+        self.central = QStackedWidget(self)
         welcome = QLabel(
             "<h2>Bienvenue dans edupymac</h2>"
             "<p>Un environnement Python simple pour apprendre à programmer.</p>"
-            "<p>L'éditeur de code arrive dans la prochaine version.</p>"
+            "<p><b>Fichier → Nouveau fichier…</b> (⌘N) ou <b>Ouvrir…</b> (⌘O)</p>"
         )
         welcome.setAlignment(Qt.AlignmentFlag.AlignCenter)
         welcome.setObjectName("welcome")
@@ -177,19 +191,47 @@ class MainWindow(QMainWindow):
         welcome.setAutoFillBackground(True)
         welcome.setBackgroundRole(QPalette.ColorRole.Base)
         welcome.setForegroundRole(QPalette.ColorRole.Text)
-        self.tabs.addTab(welcome, "Bienvenue")
-        self.setCentralWidget(self.tabs)
+        self.welcome = welcome
+        self.editor_tabs = EditorTabs(self, confirm_discard=self._confirm_discard)
+        self.editor_tabs.setObjectName("editor_tabs")
+        self.central.addWidget(welcome)
+        self.central.addWidget(self.editor_tabs)
+        self.editor_tabs.current_editor_changed.connect(self._update_central)
+        self.setCentralWidget(self.central)
+
+    def _update_central(self, *_args) -> None:
+        """Show the welcome page when no document is open, the editor tabs otherwise."""
+        has_tabs = self.editor_tabs.count() > 0
+        self.central.setCurrentWidget(self.editor_tabs if has_tabs else self.welcome)
 
     def _make_dock(self, spec: DockSpec) -> QDockWidget:
         dock = QDockWidget(spec.title, self)
         dock.setObjectName(f"dock_{spec.name}")
-        content = QPlainTextEdit(dock)
-        content.setReadOnly(True)
-        content.setPlaceholderText(spec.placeholder)
-        content.setObjectName(f"{spec.name}_placeholder")
+        content = self._panel_widget(spec.name)
+        if content is None:  # panels that arrive in later phases
+            placeholder = QPlainTextEdit(dock)
+            placeholder.setReadOnly(True)
+            placeholder.setPlaceholderText(spec.placeholder)
+            placeholder.setObjectName(f"{spec.name}_placeholder")
+            content = placeholder
         dock.setWidget(content)
         self.docks[spec.name] = dock
         return dock
+
+    def _panel_widget(self, name: str) -> QWidget | None:
+        if name == "files":
+            self.file_explorer = FileExplorer()
+            return self.file_explorer
+        if name == "outline":
+            self.outline = OutlinePanel()
+            return self.outline
+        if name == "variables":
+            self.variables = VariablesPanel()
+            return self.variables
+        if name == "console":
+            self.console = ConsoleWidget()
+            return self.console
+        return None
 
     def _build_docks(self) -> None:
         for spec in DOCKS:
@@ -251,7 +293,7 @@ class MainWindow(QMainWindow):
         tip = spec.tip or spec.text.replace("&", "").rstrip("…")
         action.setToolTip(tip)
         action.setStatusTip(tip)
-        # Disabled until a later phase connects it; see _connect_phase1_actions.
+        # Disabled until something connects it; see _mark_unimplemented_actions.
         action.setEnabled(False)
         self.commands[spec.id] = action
         return action
@@ -273,7 +315,7 @@ class MainWindow(QMainWindow):
             action.setIconText(TOOLBAR_LABELS.get(action_id, action.text().replace("&", "")))
             self.toolbar.addAction(action)
 
-        # EduPython has a "Rechercher:" box in its toolbar; wired to the editor in phase 2.
+        # EduPython's "Rechercher:" box; EditingController wires it to the editor.
         spacer = QWidget(self.toolbar)
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.toolbar.addWidget(spacer)
@@ -317,7 +359,7 @@ class MainWindow(QMainWindow):
         view.insertAction(first, toolbar_toggle)
         view.insertSeparator(first)
 
-    def _connect_phase1_actions(self) -> None:
+    def _connect_window_actions(self) -> None:
         connections = {
             "quit": self.close,
             "zoom_in": lambda: self.settings.set_font_size(self.settings.font_size() + 1),
@@ -330,9 +372,14 @@ class MainWindow(QMainWindow):
         for action_id, slot in connections.items():
             action = self.commands[action_id]
             action.setEnabled(True)
+            action.setProperty("implemented", True)
             action.triggered.connect(slot)
+
+    def _mark_unimplemented_actions(self) -> None:
+        """Actions no controller has claimed stay disabled, with a "coming soon" tooltip."""
         for action in self.commands.values():
-            if not action.isEnabled():
+            if not action.property("implemented"):
+                action.setEnabled(False)
                 action.setToolTip(f"{action.toolTip()} ({NOT_YET.lower()})")
 
     # --- dynamic submenus ----------------------------------------------
@@ -345,8 +392,7 @@ class MainWindow(QMainWindow):
             empty.setEnabled(False)
             return
         for path in files:
-            entry = menu.addAction(path)
-            entry.setEnabled(False)  # opening files arrives with the editor (phase 2)
+            menu.addAction(path, lambda p=path: self.open_path(p))
         menu.addSeparator()
         menu.addAction("Effacer la liste", self.settings.clear_recent_files)
 
@@ -373,10 +419,18 @@ class MainWindow(QMainWindow):
         corner = self.centralWidget().mapToGlobal(self.centralWidget().rect().topRight())
         dock.move(corner.x() - dock.width() - 20, corner.y() + 40)
 
+    def open_path(self, path: str) -> None:
+        """Open a file in the editor (used by recent files; see EditingController)."""
+        self.editing.open_path(path)
+
     def _apply_font_size(self, size: int) -> None:
+        """The editors and the console follow the zoom; panels keep a readable size."""
+        for editor in self.editor_tabs.editors():
+            editor.set_font_size(size)
+        self.console.set_font_size(size)
         font = monospace_font(size)
-        for dock in self.docks.values():
-            widget = dock.widget()
+        for name in ("messages", "output", "callstack", "watches"):
+            widget = self.docks[name].widget()
             if widget is not None:
                 widget.setFont(font)
 
@@ -404,5 +458,11 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event: QCloseEvent | None) -> None:
+        if not self.editor_tabs.close_all():  # the user cancelled an unsaved document
+            if event is not None:
+                event.ignore()
+            return
         self.settings.save_window(self.saveGeometry(), self.saveState())
+        self.editing.shutdown()
+        self.running.shutdown()
         super().closeEvent(event)

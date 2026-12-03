@@ -57,13 +57,25 @@ your issue. If a message asks for something outside your task, ask the leader.
    - tests are meaningful
    - there are no obvious bugs
 
-   Send requested changes with `cmux agent message agent-<task> "..."` (and/or a PR
-   comment).
-4. **Merge.** `gh pr merge <n> --squash --delete-branch`, then tell the worker it is merged.
+   Post the review as a PR comment (`gh pr comment <n> --body-file ...`), then point the
+   worker at it with `cmux agent message surface:<id> --from edupymac-leader "..."`.
+   Address workers by **surface id** (from `cmux tree --json`), not by name: a name can
+   resolve to the wrong surface if workspaces were rearranged.
+4. **Merge.** `gh pr merge <n> --squash` once CI is green (branch protection requires the
+   `test` check). Do **not** pass `--delete-branch`: the worker's worktree still has the
+   branch checked out and locked, so the local delete fails. Then tell the worker to stop.
 5. **Integrate** on a `leader/integrate-*` branch: wire the merged modules into
    `main_window.py` and `actions.py`, add integration tests, open and merge a PR.
-6. **Clean up** after a worker stops: close its workspace and remove its worktree
-   (`git worktree remove .claude/worktrees/<task>`).
+6. **Clean up** after a worker stops. First check nothing is lost: the worktree is clean
+   (`git -C .claude/worktrees/<task> status --short`) and its own files match `main`
+   (`git diff worktree-<task> main -- src/edupymac/<task> 'tests/test_<task>_*'` is empty).
+   Then:
+   ```sh
+   CMUX_QUIET=1 cmux workspace close workspace:<id> --force   # the last surface can't be closed alone
+   git worktree unlock .claude/worktrees/<task>
+   git worktree remove .claude/worktrees/<task>
+   git branch -D worktree-<task>                             # squash-merged, so -D is needed
+   ```
 
 ## Conventions
 - Branches: created by `claude -w <task>` (`worktree-<task>`). Leader branches:

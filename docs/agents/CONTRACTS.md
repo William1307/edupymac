@@ -132,6 +132,12 @@ Message constructors and parsing shared by both sides (`encode(msg: dict) -> byt
   - `state_changed(str)`
   - `restarted()`
 - `run_file` / `run_code` while busy do nothing and return (the leader asks the user first).
+- Decided during review of PR #8:
+  - `needs_more` leaves the state `"ready"`; the next console line goes through `run_code`.
+  - When Stop has to kill, only `restarted` is emitted (no `finished`); the state goes
+    `"inactive"` then `"ready"`.
+  - A crash emits `finished(False)` if a run was in progress, then `state_changed("error")`.
+  - The runner is started with `python -u -P`, so `backend/` is never on `sys.path`.
 - Text the process writes directly to its stdout/stderr (C extensions, subprocesses) is
   also forwarded as `output`.
 
