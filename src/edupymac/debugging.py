@@ -1,0 +1,131 @@
+"""Wires the debugger: step actions, breakpoints, current line, call stack and watches."""
+
+from __future__ import annotations
+
+import os
+from typing import TYPE_CHECKING
+
+from PyQt6.QtCore import QObject
+
+from edupymac.editor import CodeEditor
+
+if TYPE_CHECKING:
+    from edupymac.main_window import MainWindow
+
+STEP_ACTIONS = ("step_into", "step_over", "step_out", "run_to_cursor")
+
+
+class DebugController(QObject):
+    """Déboguer (F9, then F9 again to continue), F7/F8/Shift+F8 steps, F4 run to cursor."""
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__(window)
+        self.w = window
+        self.running = window.running
+        self.client = window.running.client
+        self._shown_debug_docks = False
+
+        c = window.commands
+        for action_id, slot in {
+            "debug": self.debug_or_continue,
+            "step_into": self.client.step_into,
+            "step_over": self.client.step_over,
+            "step_out": self.client.step_out,
+            "run_to_cursor": self.run_to_cursor,
+        }.items():
+            c[action_id].triggered.connect(slot)
+            c[action_id].setProperty("implemented", True)
+
+        self.client.paused.connect(self._on_paused)
+        self.client.finished.connect(self._end_of_run)
+        self.client.restarted.connect(self._end_of_run)
+        self.client.state_changed.connect(self._on_state_changed)
+        window.callstack.frame_activated.connect(self.running.open_location)
+        window.watches.expressions_changed.connect(self.client.set_watches)
+        window.editor_tabs.current_editor_changed.connect(self._wire_editor)
+        self._on_state_changed(self.client.state)
+
+    # ---- commands ---------------------------------------------------
+    def debug_or_continue(self) -> bool:
+        """Start debugging the current file, or continue when paused."""
+        if self.client.state == "paused":
+            self.client.resume()
+            return True
+        editor = self.w.editor_tabs.current_editor()
+        path = self.running.save_for_run(editor)
+        if path is None:
+            return False
+        self.running.announce_restart()
+        self.w.docks["console"].raise_()
+        self.client.debug_file(str(path), self.all_breakpoints())
+        return True
+
+    def run_to_cursor(self) -> None:
+        editor = self.w.editor_tabs.current_editor()
+        path = self.w.editor_tabs.path_of(editor) if editor is not None else None
+        if path is None:
+            return
+        line = editor.getCursorPosition()[0] + 1
+        self.client.run_to(os.path.realpath(path), line)
+
+    def all_breakpoints(self) -> dict[str, set[int]]:
+        """Breakpoints of every saved open file, keyed by real path."""
+        result = {}
+        for editor in self.w.editor_tabs.editors():
+            path = self.w.editor_tabs.path_of(editor)
+            if path is not None and editor.breakpoints():
+                result[os.path.realpath(path)] = set(editor.breakpoints())
+        return result
+
+    def _wire_editor(self, editor: CodeEditor | None) -> None:
+        """Send breakpoint changes to the runner as they happen (they work mid-run)."""
+        if editor is None or editor.property("edupymac_debug_wired"):
+            return
+        editor.setProperty("edupymac_debug_wired", True)
+        editor.breakpoints_changed.connect(lambda e=editor: self._send_breakpoints(e))
+
+    def _send_breakpoints(self, editor: CodeEditor) -> None:
+        path = self.w.editor_tabs.path_of(editor)
+        if path is not None and self.client.state in ("busy", "paused", "ready"):
+            self.client.set_breakpoints(os.path.realpath(path), set(editor.breakpoints()))
+
+    # ---- events -----------------------------------------------------
+    def _on_paused(self, event: dict) -> None:
+        self.running.flush_output()
+        self._clear_current_lines()
+        editor = self.w.editing.open_path(event["file"])
+        if editor is not None:
+            editor.set_current_line(event["line"])
+        frames = event.get("frames") or []
+        self.w.callstack.set_frames(frames)
+        self.w.watches.set_values(event.get("watches") or [])
+        # In a function, show its locals; at module level locals and globals are the same.
+        items = event.get("locals") if len(frames) > 1 else event.get("globals")
+        self.w.variables.set_variables(items or [])
+        error = event.get("exception")
+        if error:
+            self.w.statusBar().showMessage(
+                f"Arrêt sur erreur : {error['type']}: {error['message']}"
+            )
+        else:
+            self.w.statusBar().showMessage(f"Pause ligne {event['line']}")
+        if not self._shown_debug_docks:
+            self._shown_debug_docks = True
+            self.w.docks["callstack"].show()
+        self.w.docks["variables"].raise_()
+        self.w.console.show_prompt()  # the console stays usable while paused
+
+    def _end_of_run(self, *_args) -> None:
+        self._clear_current_lines()
+        self.w.callstack.clear_frames()
+        self.w.watches.clear_values()
+
+    def _clear_current_lines(self) -> None:
+        for editor in self.w.editor_tabs.editors():
+            editor.set_current_line(None)
+
+    def _on_state_changed(self, state: str) -> None:
+        c = self.w.commands
+        c["debug"].setEnabled(state in ("ready", "paused"))
+        for action_id in STEP_ACTIONS:
+            c[action_id].setEnabled(state == "paused")

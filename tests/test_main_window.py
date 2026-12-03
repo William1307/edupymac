@@ -122,7 +122,7 @@ ALWAYS_ENABLED = {
     "preferences",
     "styles",
 }
-NOT_YET_IMPLEMENTED = {"print", "debug", "step_into", "reset_all", "project_new"}
+NOT_YET_IMPLEMENTED = {"print", "reset_all", "project_new", "project_open"}
 
 
 def test_enabled_actions_without_a_document(window):

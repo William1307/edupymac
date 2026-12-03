@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QTimer
@@ -14,7 +15,6 @@ if TYPE_CHECKING:
 
 RESTART_MESSAGE = "*** Console de processus distant Réinitialisée ***"
 OUTPUT_FLUSH_MS = 30  # batch print() floods so the console stays responsive
-RUN_ACTIONS = ("run", "run_selection")
 
 
 class RunController(QObject):
@@ -54,7 +54,7 @@ class RunController(QObject):
         cl.restarted.connect(self._on_restarted)
 
         self.console.submitted.connect(self._on_console_line)
-        self.console.location_activated.connect(self._open_location)
+        self.console.location_activated.connect(self.open_location)
         self._on_state_changed(cl.state)
 
     # ---- lifecycle --------------------------------------------------
@@ -68,26 +68,31 @@ class RunController(QObject):
         self._started = True
         self.flush_output()
         self.client.restart()
-        self._announce_restart()
+        self.announce_restart()
 
     def shutdown(self) -> None:
         self._flush_timer.stop()
         self.client.shutdown()
 
     # ---- commands ---------------------------------------------------
+    def save_for_run(self, editor) -> Path | None:
+        """Save ``editor`` if needed (asking for a name if untitled) and return its path.
+
+        ``None`` if there is nothing to run, the interpreter isn't ready, or the user cancelled.
+        """
+        if editor is None or not self._ready():
+            return None
+        tabs = self.w.editor_tabs
+        if (editor.isModified() or tabs.path_of(editor) is None) and not tabs.save(editor):
+            return None
+        return tabs.path_of(editor)
+
     def run_current_file(self) -> bool:
         """Save the current document (asking for a name if untitled) and run it."""
-        editor = self.w.editor_tabs.current_editor()
-        if editor is None or not self._ready():
-            return False
-        if (editor.isModified() or self.w.editor_tabs.path_of(editor) is None) and not (
-            self.w.editor_tabs.save(editor)
-        ):
-            return False
-        path = self.w.editor_tabs.path_of(editor)
+        path = self.save_for_run(self.w.editor_tabs.current_editor())
         if path is None:
             return False
-        self._announce_restart()  # each run starts from a fresh namespace, as in EduPython
+        self.announce_restart()  # each run starts from a fresh namespace, as in EduPython
         self.w.docks["console"].raise_()
         self.client.run_file(str(path))
         return True
@@ -95,7 +100,7 @@ class RunController(QObject):
     def run_selection(self) -> bool:
         """Run the selected lines (or the current line) in the console's namespace."""
         editor = self.w.editor_tabs.current_editor()
-        if editor is None or not self._ready():
+        if editor is None or not self._ready(allow_paused=True):
             return False
         code = editor.code_to_run_selection().replace("\r\n", "\n").replace("\r", "\n")
         code = code.replace(" ", "\n")
@@ -105,11 +110,12 @@ class RunController(QObject):
         self.client.run_code(code)
         return True
 
-    def _ready(self) -> bool:
-        if self.client.state == "ready":
+    def _ready(self, allow_paused: bool = False) -> bool:
+        if self.client.state == "ready" or (allow_paused and self.client.state == "paused"):
             return True
         message = {
             "busy": "Un programme est déjà en cours d'exécution.",
+            "paused": "Le débogage est en pause : continuez (F9) ou arrêtez-le (⌃F2).",
             "error": "L'interpréteur s'est arrêté : utilisez Exécuter → Réinitialiser.",
         }.get(self.client.state, "L'interpréteur démarre…")
         self.w.statusBar().showMessage(message, 4000)
@@ -117,7 +123,7 @@ class RunController(QObject):
 
     # ---- console ----------------------------------------------------
     def _on_console_line(self, line: str) -> None:
-        if self.client.state == "ready":
+        if self.client.state in ("ready", "paused"):  # the console works while paused too
             self.client.run_code(line)
         else:
             self.console.show_prompt()
@@ -136,9 +142,9 @@ class RunController(QObject):
     def _on_restarted(self) -> None:
         """The process ignored Stop and was killed: say so and give the prompt back."""
         self.flush_output()
-        self._announce_restart()
+        self.announce_restart()
 
-    def _announce_restart(self) -> None:
+    def announce_restart(self) -> None:
         self.flush_output()
         self.w.variables.clear_variables()
         self.console.print_info(RESTART_MESSAGE)
@@ -153,7 +159,7 @@ class RunController(QObject):
             self.console.append_output(f"{prompt}{text}\n", "stdout")
         self.client.send_input(text if ok else None)
 
-    def _open_location(self, path: str, line: int) -> None:
+    def open_location(self, path: str, line: int) -> None:
         if path.startswith("<"):
             return
         editor = self.w.editing.open_path(path)
@@ -183,11 +189,11 @@ class RunController(QObject):
         previous, self._state = self._state, state
         self.w.set_engine_state(state)
         c = self.w.commands
-        for action_id in RUN_ACTIONS:
-            c[action_id].setEnabled(state == "ready")
-        c["stop"].setEnabled(state == "busy")
+        c["run"].setEnabled(state == "ready")
+        c["run_selection"].setEnabled(state in ("ready", "paused"))
+        c["stop"].setEnabled(state in ("busy", "paused"))
         c["restart"].setEnabled(self._started)
-        self.console.set_input_enabled(state == "ready")
+        self.console.set_input_enabled(state in ("ready", "paused"))
         bar = self.w.statusBar()
         if state == "busy":
             bar.showMessage("Exécution en cours…")

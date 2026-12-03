@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
 from edupymac import APP_NAME, __version__
 from edupymac.actions import MENUS, ActionSpec, MenuItem, SubMenuSpec
 from edupymac.console import ConsoleWidget
+from edupymac.debugview import CallStackPanel, WatchesPanel
 from edupymac.editor import EditorTabs
 from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
@@ -119,7 +120,13 @@ TOOLBAR_LABELS: dict[str, str] = {
     "reset_layout": "Disposition",
 }
 
-ENGINE_COLOURS = {"inactive": "#8e8e93", "ready": "#34c759", "busy": "#ffcc00", "error": "#ff3b30"}
+ENGINE_COLOURS = {
+    "inactive": "#8e8e93",
+    "ready": "#34c759",
+    "busy": "#ffcc00",
+    "paused": "#0a84ff",
+    "error": "#ff3b30",
+}
 
 
 def monospace_font(size: int) -> QFont:
@@ -162,6 +169,7 @@ class MainWindow(QMainWindow):
         self._connect_window_actions()
 
         # Imported here: the controllers import this module for type hints.
+        from edupymac.debugging import DebugController
         from edupymac.editing import EditingController
         from edupymac.extras import ExtrasController
         from edupymac.running import RunController
@@ -169,6 +177,7 @@ class MainWindow(QMainWindow):
         self.editing = EditingController(self)
         self.running = RunController(self)
         self.extras = ExtrasController(self)
+        self.debugging = DebugController(self)
         self._mark_unimplemented_actions()
 
         self.settings.font_size_changed.connect(self._apply_font_size)
@@ -233,6 +242,12 @@ class MainWindow(QMainWindow):
         if name == "console":
             self.console = ConsoleWidget()
             return self.console
+        if name == "callstack":
+            self.callstack = CallStackPanel()
+            return self.callstack
+        if name == "watches":
+            self.watches = WatchesPanel()
+            return self.watches
         if name == "output":
             self.output_panel = OutputPanel()
             return self.output_panel
@@ -402,8 +417,14 @@ class MainWindow(QMainWindow):
         menu.addAction("Effacer la liste", self.settings.clear_recent_files)
 
     def set_engine_state(self, state: str) -> None:
-        """Colour the interpreter light: inactive, ready, busy or error."""
-        labels = {"inactive": "inactif", "ready": "prêt", "busy": "en cours", "error": "erreur"}
+        """Colour the interpreter light: inactive, ready, busy, paused or error."""
+        labels = {
+            "inactive": "inactif",
+            "ready": "prêt",
+            "busy": "en cours",
+            "paused": "en pause (débogage)",
+            "error": "erreur",
+        }
         self.status_engine.setStyleSheet(f"color: {ENGINE_COLOURS[state]}; font-size: 14px;")
         self.status_engine.setToolTip(f"Interpréteur Python : {labels[state]}")
         self.status_engine.setProperty("state", state)
