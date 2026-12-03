@@ -42,6 +42,12 @@ class ConsoleCompleter(QObject):
         self._latest_id = 0
         self._pending: tuple[int, int, bool] | None = None  # block number, column, auto_insert
         self._anchor: tuple[int, int] | None = None  # block number, word start column
+        self._details_ctx: tuple[str, int, int] | None = None
+        self._pending_ctx: tuple[str, int, int] = ("", 1, 0)
+        self._details_ids: dict[int, tuple[int, str]] = {}
+        self._details_counter = 0
+        self.popup.details_requested.connect(self._on_details_requested)
+        engine.details_ready.connect(self._on_details)
         engine.completions_ready.connect(self._on_completions)
 
     # ------------------------------------------------------------------ public API
@@ -133,6 +139,7 @@ class ConsoleCompleter(QObject):
         source = "\n".join([*imports, text])
         self._latest_id += 1
         self._pending = (block, col, auto_insert)
+        self._pending_ctx = (source, len(imports) + 1, col)
         self._engine.request(self._latest_id, source, len(imports) + 1, col, None, self._namespace)
 
     def _on_completions(self, request_id: int, items: list[Completion]) -> None:
@@ -154,7 +161,25 @@ class ConsoleCompleter(QObject):
         if pending[2] and len(items) == 1:
             self._insert(items[0])
             return
+        self._details_ctx = self._pending_ctx
+        self._details_ids = {}
         self.popup.show_completions(items, self._popup_position())
+
+    def _on_details_requested(self, completion: Completion) -> None:
+        ctx = self._details_ctx
+        if ctx is None:
+            return
+        source, line, col = ctx
+        self._details_counter += 1
+        self._details_ids[self._details_counter] = (self._latest_id, completion.name)
+        self._engine.request_details(self._details_counter, source, line, col, completion.name)
+
+    def _on_details(self, request_id: int, signature: str, docstring: str) -> None:
+        # Ignore replies that belong to an earlier completion popup.
+        session, name = self._details_ids.pop(request_id, (None, ""))
+        if session != self._latest_id or not self.popup.isVisible():
+            return
+        self.popup.set_details(name, signature, docstring)
 
     def _popup_position(self) -> QPoint:
         console = self._console

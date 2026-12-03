@@ -2,7 +2,13 @@
 
 from edupymac.completion.console import ConsoleCompleter
 from edupymac.completion.editor import EditorCompleter
-from edupymac.completion.engine import Completion, CompletionEngine, complete, signature_help
+from edupymac.completion.engine import (
+    Completion,
+    CompletionEngine,
+    complete,
+    completion_details,
+    signature_help,
+)
 from edupymac.completion.popup import CompletionPopup
 
 __all__ = [
@@ -12,5 +18,6 @@ __all__ = [
     "ConsoleCompleter",
     "EditorCompleter",
     "complete",
+    "completion_details",
     "signature_help",
 ]

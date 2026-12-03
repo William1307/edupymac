@@ -1,6 +1,13 @@
 import pytest
 
-from edupymac.completion import Completion, CompletionEngine, complete, signature_help
+from edupymac.completion import (
+    Completion,
+    CompletionEngine,
+    complete,
+    completion_details,
+    signature_help,
+)
+from edupymac.completion.engine import EAGER_DETAILS
 
 
 def names(items):
@@ -97,3 +104,44 @@ def test_engine_shutdown_joins_thread():
     engine = CompletionEngine()
     engine.shutdown()
     assert not engine._thread.isRunning()
+
+
+def test_complete_is_fast_on_big_modules_and_caps_eager_details():
+    import time
+
+    import jedi
+
+    src = "import PyQt6.QtWidgets as w\nw."
+    jedi.Script(src).complete(2, 2)  # warm jedi's module cache: the one-off load is not ours
+    timings = []
+    for _ in range(3):  # best of three: immune to a one-off CI hiccup
+        start = time.perf_counter()
+        items = complete(src, 2, 2)
+        timings.append(time.perf_counter() - start)
+    assert min(timings) < 0.5
+    assert len(items) > 100
+    assert all(c.docstring == "" and c.signature == "" for c in items[EAGER_DETAILS:])
+
+
+def test_complete_fills_details_for_first_candidates():
+    items = complete("import os\nos.", 2, 3)
+    assert any(c.docstring for c in items[:EAGER_DETAILS])
+
+
+def test_completion_details_for_one_name():
+    sig, doc = completion_details("import random\nrandom.ra", 2, 9, "randint")
+    assert sig.startswith("randint(")
+    assert "random integer" in doc.lower()
+    assert completion_details("import random\nrandom.ra", 2, 9, "nope") == ("", "")
+
+
+def test_engine_details_arrive_off_thread(qtbot):
+    engine = CompletionEngine()
+    try:
+        with qtbot.waitSignal(engine.details_ready, timeout=10000) as blocker:
+            engine.request_details(5, "import random\nrandom.ra", 2, 9, "randint")
+        assert blocker.args[0] == 5
+        assert blocker.args[1].startswith("randint(")
+        assert "random integer" in blocker.args[2].lower()
+    finally:
+        engine.shutdown()

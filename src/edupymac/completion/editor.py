@@ -43,6 +43,11 @@ class EditorCompleter(QObject):
         self._dot_timer.setSingleShot(True)
         self._dot_timer.setInterval(DOT_DELAY_MS)
         self._dot_timer.timeout.connect(self._on_dot_timeout)
+        self._details_ctx: tuple[CodeEditor, str, int, int] | None = None
+        self._details_ids: dict[int, tuple[int, str]] = {}
+        self._details_counter = 0
+        self.popup.details_requested.connect(self._on_details_requested)
+        engine.details_ready.connect(self._on_details)
         engine.completions_ready.connect(self._on_completions)
         engine.signature_ready.connect(self._on_signature)
 
@@ -183,7 +188,25 @@ class EditorCompleter(QObject):
         if pending["auto_insert"] and len(items) == 1:
             self._insert(items[0])
             return
+        self._details_ctx = (editor, editor.text(), line + 1, col)
+        self._details_ids = {}
         self.popup.show_completions(items, self._popup_position(editor, start, line))
+
+    def _on_details_requested(self, completion: Completion) -> None:
+        ctx = self._details_ctx
+        if ctx is None:
+            return
+        _, source, line, col = ctx
+        self._details_counter += 1
+        self._details_ids[self._details_counter] = (self._latest_id, completion.name)
+        self._engine.request_details(self._details_counter, source, line, col, completion.name)
+
+    def _on_details(self, request_id: int, signature: str, docstring: str) -> None:
+        # Ignore replies that belong to an earlier completion popup.
+        session, name = self._details_ids.pop(request_id, (None, ""))
+        if session != self._latest_id or not self.popup.isVisible():
+            return
+        self.popup.set_details(name, signature, docstring)
 
     @staticmethod
     def _word_start(editor: CodeEditor, line: int, col: int) -> int:

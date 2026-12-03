@@ -146,3 +146,17 @@ def test_detach_stops_handling(setup):
     assert editor.text(0).startswith("ran")
     assert len(editor.text(0)) > 3
     assert editor.text(0).strip() == "ran"
+
+
+def test_details_load_lazily_for_items_past_the_eager_cap(setup, qtbot):
+    from edupymac.completion.engine import EAGER_DETAILS
+
+    editor, completer = setup
+    put(editor, "import math\nmath")
+    QTest.keyClick(editor, Qt.Key.Key_Period)
+    qtbot.waitUntil(lambda: completer.popup.isVisible(), timeout=10000)
+    for _ in range(EAGER_DETAILS + 5):
+        QTest.keyClick(editor, Qt.Key.Key_Down)
+    assert completer.popup.current_completion().docstring == ""
+    qtbot.waitUntil(lambda: completer.popup.docstring_text().strip() != "", timeout=10000)
+    assert completer.popup.current_completion().docstring != ""

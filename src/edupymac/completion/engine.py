@@ -20,6 +20,11 @@ class Completion:
     docstring: str = ""
 
 
+# Only the first candidates get their signature and docstring up front: computing them
+# for every candidate takes seconds on big modules. The rest is loaded on demand.
+EAGER_DETAILS = 20
+
+
 def _safe(call, default):
     try:
         return call()
@@ -39,14 +44,15 @@ def complete(
         script = jedi.Script(source, path=path)
         raw = script.complete(line, column)
         items: list[Completion] = []
-        for c in raw:
+        for index, c in enumerate(raw):
+            eager = index < EAGER_DETAILS
             items.append(
                 Completion(
                     name=c.name,
                     complete=c.complete or "",
                     type=c.type,
-                    signature=_safe(lambda c=c: _first_signature(c), ""),
-                    docstring=_safe(lambda c=c: c.docstring(), ""),
+                    signature=_safe(lambda c=c: _first_signature(c), "") if eager else "",
+                    docstring=_safe(lambda c=c: c.docstring(), "") if eager else "",
                 )
             )
         if extra_names:
@@ -60,6 +66,23 @@ def complete(
         return items
     except Exception:
         return []
+
+
+def completion_details(
+    source: str, line: int, column: int, name: str, path: str | None = None
+) -> tuple[str, str]:
+    """Return ``(signature, docstring)`` of the candidate called ``name``. Never raises."""
+    try:
+        for found in jedi.Script(source, path=path).complete(line, column):
+            if found.name == name:
+                return _details_of(found)
+    except Exception:
+        pass
+    return "", ""
+
+
+def _details_of(c) -> tuple[str, str]:
+    return _safe(lambda: _first_signature(c), ""), _safe(lambda: c.docstring(), "")
 
 
 def _first_signature(completion) -> str:
@@ -98,6 +121,11 @@ def signature_help(source: str, line: int, column: int, path: str | None = None)
 class _Worker(QObject):
     completions_ready = pyqtSignal(int, list)
     signature_ready = pyqtSignal(int, object)
+    details_ready = pyqtSignal(int, str, str)
+
+    @pyqtSlot(int, str, int, int, str, object)
+    def do_details(self, request_id, source, line, column, name, path) -> None:
+        self.details_ready.emit(request_id, *completion_details(source, line, column, name, path))
 
     @pyqtSlot(int, str, int, int, object, object)
     def do_complete(self, request_id, source, line, column, path, extra_names) -> None:
@@ -113,6 +141,8 @@ class CompletionEngine(QObject):
 
     completions_ready = pyqtSignal(int, list)
     signature_ready = pyqtSignal(int, object)
+    details_ready = pyqtSignal(int, str, str)
+    _details_requested = pyqtSignal(int, str, int, int, str, object)
     _complete_requested = pyqtSignal(int, str, int, int, object, object)
     _signature_requested = pyqtSignal(int, str, int, int, object)
 
@@ -123,6 +153,8 @@ class CompletionEngine(QObject):
         self._worker.moveToThread(self._thread)
         self._complete_requested.connect(self._worker.do_complete)
         self._signature_requested.connect(self._worker.do_signature)
+        self._details_requested.connect(self._worker.do_details)
+        self._worker.details_ready.connect(self.details_ready)
         self._worker.completions_ready.connect(self.completions_ready)
         self._worker.signature_ready.connect(self.signature_ready)
         self._thread.start()
@@ -144,6 +176,18 @@ class CompletionEngine(QObject):
     ) -> None:
         """Ask for a calltip; answered by ``signature_ready(request_id, text_or_None)``."""
         self._signature_requested.emit(request_id, source, line, column, path)
+
+    def request_details(
+        self,
+        request_id: int,
+        source: str,
+        line: int,
+        column: int,
+        name: str,
+        path: str | None = None,
+    ) -> None:
+        """Ask for one candidate's details; answered by ``details_ready(id, signature, doc)``."""
+        self._details_requested.emit(request_id, source, line, column, name, path)
 
     def shutdown(self) -> None:
         """Stop the worker thread and wait for it."""

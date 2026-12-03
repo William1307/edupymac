@@ -116,3 +116,19 @@ def test_detach_stops_handling(setup, qtbot):
     assert not completer.popup.isVisible()
     assert last_line(console).startswith(">>> pri")
     assert "print" not in last_line(console)
+
+
+def test_details_load_lazily_for_items_past_the_eager_cap(setup, qtbot):
+    from edupymac.completion.engine import EAGER_DETAILS
+
+    console, completer = setup
+    type_text(console, "import math")
+    QTest.keyClick(console, Qt.Key.Key_Return)
+    console.show_prompt()
+    type_text(console, "math.")
+    QTest.keyClick(console, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: completer.popup.isVisible(), timeout=10000)
+    for _ in range(EAGER_DETAILS + 5):
+        QTest.keyClick(console, Qt.Key.Key_Down)
+    qtbot.waitUntil(lambda: completer.popup.docstring_text().strip() != "", timeout=10000)
+    assert completer.popup.current_completion().docstring != ""

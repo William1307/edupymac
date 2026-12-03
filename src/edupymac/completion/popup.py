@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
@@ -29,6 +31,7 @@ class CompletionPopup(QFrame):
     """Floating list of completions. It never takes focus: owners forward keys to it."""
 
     accepted = pyqtSignal(Completion)
+    details_requested = pyqtSignal(Completion)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -40,6 +43,8 @@ class CompletionPopup(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self._all: list[Completion] = []
+        self._requested: set[str] = set()
+        self._loaded: set[str] = set()
         self._list = QListWidget()
         self._list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._list.setMinimumWidth(220)
@@ -60,6 +65,8 @@ class CompletionPopup(QFrame):
     def show_completions(self, items: list[Completion], global_pos: QPoint) -> None:
         """Show ``items`` with the top-left corner at ``global_pos``."""
         self._all = list(items)
+        self._requested = set()
+        self._loaded = set()
         if not self._fill(self._all):
             self.close()
             return
@@ -70,6 +77,23 @@ class CompletionPopup(QFrame):
         """Keep the candidates starting with ``prefix``; close when none is left."""
         if not self._fill([c for c in self._all if c.name.startswith(prefix)]):
             self.close()
+
+    def set_details(self, name: str, signature: str, docstring: str) -> None:
+        """Store lazily loaded details for the candidate called ``name``."""
+        self._loaded.add(name)
+        for index, c in enumerate(self._all):
+            if c.name == name:
+                self._all[index] = replace(c, signature=signature, docstring=docstring)
+        for row in range(self._list.count()):
+            item = self._list.item(row)
+            c = item.data(Qt.ItemDataRole.UserRole)
+            if c.name == name:
+                item.setData(
+                    Qt.ItemDataRole.UserRole, replace(c, signature=signature, docstring=docstring)
+                )
+        current = self.current_completion()
+        if current is not None and current.name == name:
+            self._update_doc(self._list.currentRow())
 
     def count(self) -> int:
         """Number of candidates currently listed."""
@@ -129,6 +153,12 @@ class CompletionPopup(QFrame):
         c = self.current_completion()
         if c is None:
             self._doc.clear()
+            return
+        if not c.signature and not c.docstring and c.name not in self._loaded:
+            self._doc.clear()
+            if c.name not in self._requested:
+                self._requested.add(c.name)
+                self.details_requested.emit(c)
             return
         head = c.signature or c.name
         self._doc.setPlainText(f"{head}\n\n{c.docstring}" if c.docstring else head)

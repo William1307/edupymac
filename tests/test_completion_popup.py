@@ -81,3 +81,42 @@ def test_empty_items_do_not_show(qtbot):
     qtbot.addWidget(popup)
     popup.show_completions([], QPoint(0, 0))
     assert not popup.isVisible()
+
+
+BARE = [Completion("alpha", "lpha", "function"), Completion("beta", "eta", "function")]
+
+
+def test_selecting_item_without_details_requests_them(qtbot):
+    popup = make(qtbot, BARE)
+    with qtbot.waitSignal(popup.details_requested) as blocker:
+        popup.show_completions(list(BARE), QPoint(10, 10))
+    assert blocker.args == [BARE[0]]
+    with qtbot.waitSignal(popup.details_requested) as blocker:
+        QTest.keyClick(popup, Qt.Key.Key_Down)
+    assert blocker.args == [BARE[1]]
+
+
+def test_items_with_details_do_not_request(qtbot):
+    popup = CompletionPopup()
+    qtbot.addWidget(popup)
+    with qtbot.assertNotEmitted(popup.details_requested):
+        popup.show_completions(list(ITEMS), QPoint(0, 0))
+
+
+def test_set_details_updates_pane_and_accepted_item(qtbot):
+    popup = make(qtbot, BARE)
+    popup.set_details("alpha", "alpha(x)", "Première lettre.")
+    assert "Première lettre." in popup.docstring_text()
+    assert "alpha(x)" in popup.docstring_text()
+    with qtbot.waitSignal(popup.accepted) as blocker:
+        QTest.keyClick(popup, Qt.Key.Key_Return)
+    assert blocker.args[0].docstring == "Première lettre."
+
+
+def test_set_details_for_other_item_leaves_pane_alone(qtbot):
+    popup = make(qtbot, BARE)
+    before = popup.docstring_text()
+    popup.set_details("beta", "beta()", "Deuxième.")
+    assert popup.docstring_text() == before
+    QTest.keyClick(popup, Qt.Key.Key_Down)
+    assert "Deuxième." in popup.docstring_text()
