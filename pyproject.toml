@@ -1,0 +1,37 @@
+[project]
+name = "edupymac"
+version = "0.1.0"
+description = "Un environnement Python simple pour le lycée, inspiré d'EduPython, pour macOS"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+dependencies = [
+    "pyqt6>=6.7",
+    "pyqt6-qscintilla>=2.14",
+]
+
+[project.gui-scripts]
+edupymac = "edupymac.app:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-qt>=4.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyqt6"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

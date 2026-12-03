@@ -1,0 +1,30 @@
+from edupymac.settings import DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MAX_RECENT_FILES, MIN_FONT_SIZE
+
+
+def test_font_size_default_and_clamping(settings):
+    assert settings.font_size() == DEFAULT_FONT_SIZE
+    settings.set_font_size(1000)
+    assert settings.font_size() == MAX_FONT_SIZE
+    settings.set_font_size(-5)
+    assert settings.font_size() == MIN_FONT_SIZE
+
+
+def test_font_size_signal(qtbot, settings):
+    with qtbot.waitSignal(settings.font_size_changed) as blocker:
+        settings.set_font_size(20)
+    assert blocker.args == [20]
+
+
+def test_recent_files_dedup_and_limit(settings):
+    for i in range(MAX_RECENT_FILES + 3):
+        settings.add_recent_file(f"/f{i}.py")
+    settings.add_recent_file("/f5.py")
+    files = settings.recent_files()
+    assert len(files) == MAX_RECENT_FILES
+    assert files[0] == "/f5.py"
+    assert files.count("/f5.py") == 1
+
+
+def test_single_recent_file_round_trip(settings):
+    settings.add_recent_file("/only.py")
+    assert settings.recent_files() == ["/only.py"]

@@ -1,0 +1,71 @@
+"""Persistent user settings (window layout, font size, recent files)."""
+
+from PyQt6.QtCore import QByteArray, QObject, QSettings, pyqtSignal
+
+from edupymac import APP_NAME, ORG_NAME
+
+DEFAULT_FONT_SIZE = 13
+MIN_FONT_SIZE = 8
+MAX_FONT_SIZE = 40
+MAX_RECENT_FILES = 10
+
+
+class Settings(QObject):
+    """Typed access to QSettings. Emits signals when values the UI reacts to change."""
+
+    font_size_changed = pyqtSignal(int)
+    recent_files_changed = pyqtSignal()
+
+    def __init__(self, qsettings: QSettings | None = None, parent: QObject | None = None):
+        super().__init__(parent)
+        self._s = qsettings if qsettings is not None else QSettings(ORG_NAME, APP_NAME)
+
+    # --- window layout -------------------------------------------------
+    def window_geometry(self) -> QByteArray | None:
+        value = self._s.value("window/geometry")
+        return value if isinstance(value, QByteArray) else None
+
+    def window_state(self) -> QByteArray | None:
+        value = self._s.value("window/state")
+        return value if isinstance(value, QByteArray) else None
+
+    def save_window(self, geometry: QByteArray, state: QByteArray) -> None:
+        self._s.setValue("window/geometry", geometry)
+        self._s.setValue("window/state", state)
+        self._s.sync()
+
+    def clear_window(self) -> None:
+        self._s.remove("window")
+        self._s.sync()
+
+    # --- font size -----------------------------------------------------
+    def font_size(self) -> int:
+        try:
+            size = int(self._s.value("editor/font_size", DEFAULT_FONT_SIZE))
+        except (TypeError, ValueError):
+            size = DEFAULT_FONT_SIZE
+        return max(MIN_FONT_SIZE, min(MAX_FONT_SIZE, size))
+
+    def set_font_size(self, size: int) -> None:
+        size = max(MIN_FONT_SIZE, min(MAX_FONT_SIZE, size))
+        if size == self.font_size() and self._s.contains("editor/font_size"):
+            return
+        self._s.setValue("editor/font_size", size)
+        self.font_size_changed.emit(size)
+
+    # --- recent files --------------------------------------------------
+    def recent_files(self) -> list[str]:
+        value = self._s.value("files/recent", [])
+        if isinstance(value, str):  # QSettings returns a bare str for one-element lists
+            value = [value]
+        return [str(v) for v in value or []]
+
+    def add_recent_file(self, path: str) -> None:
+        files = [p for p in self.recent_files() if p != path]
+        files.insert(0, path)
+        self._s.setValue("files/recent", files[:MAX_RECENT_FILES])
+        self.recent_files_changed.emit()
+
+    def clear_recent_files(self) -> None:
+        self._s.setValue("files/recent", [])
+        self.recent_files_changed.emit()
