@@ -17,6 +17,7 @@ from PyQt6.QtCore import QSize, Qt, QTimer, QUrl
 from PyQt6.QtGui import (
     QAction,
     QCloseEvent,
+    QColor,
     QDesktopServices,
     QFont,
     QFontDatabase,
@@ -51,7 +52,7 @@ from edupymac.actions import MENUS, ActionSpec, MenuItem, SubMenuSpec
 from edupymac.completion import CompletionEngine, ConsoleCompleter, EditorCompleter
 from edupymac.console import ConsoleWidget
 from edupymac.debugview import CallStackPanel, WatchesPanel
-from edupymac.editor import EditorTabs
+from edupymac.editor import EditorTabs, comment_color
 from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
 from edupymac.projects import ProjectExplorer
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
@@ -667,6 +668,10 @@ class MainWindow(QMainWindow):
         palette = theme.palette(name)
         QApplication.setPalette(palette)
         self.setStyleSheet(theme.stylesheet(name))
+        # After setStyleSheet, whose repolish would restore the old palette.
+        console_palette = QPalette(palette)  # console text in the « # Créé par » colour
+        console_palette.setColor(QPalette.ColorRole.Text, QColor(comment_color(name)))
+        self.console.setPalette(console_palette)
         for action_id, icon_name in ICONS.items():
             if action_id in self.commands:
                 self.commands[action_id].setIcon(icons.icon(icon_name, palette))

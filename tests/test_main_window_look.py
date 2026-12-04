@@ -56,6 +56,16 @@ def test_theme_choice_sets_edupythons_colours(window, settings):
     assert QApplication.palette().color(QPalette.ColorRole.Base).name() == "#1f1f26"
 
 
+def test_console_text_has_the_colour_of_the_cree_par_comment(window, settings):
+    def console_text():
+        return window.console.palette().color(QPalette.ColorRole.Text).name()
+
+    settings.set_theme("sombre")
+    assert console_text() == "#c38e30"
+    settings.set_theme("clair")
+    assert console_text() == "#008000"
+
+
 def test_automatique_follows_macos(monkeypatch):
     class Hints:
         def __init__(self, scheme):

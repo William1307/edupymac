@@ -64,6 +64,11 @@ _THEMES: dict[str, dict] = {
 }
 
 
+def comment_color(theme: str) -> str:
+    """The comment colour of ``theme`` ("sombre" or "clair"), e.g. of « # Créé par … »."""
+    return _THEMES[theme]["styles"][_S.Comment]
+
+
 class CodeEditor(QsciScintilla):
     """A Python editor with breakpoints, folding, themes and search helpers."""
 
