@@ -158,6 +158,9 @@ A REPL view that knows nothing about processes. The leader connects it to `Pytho
 - `show_prompt(continuation: bool = False) -> None`
 - `append_output(text: str, stream: str = "stdout") -> None`: inserted **above** the current
   prompt line, if one is shown. `stderr` is in red. `"info"` is in a muted colour.
+  `"banner"` (the Python version greeting) is in the colour set by
+  `set_banner_color(color: QColor) -> None`; everything else, typed text included, is in
+  the palette's text colour.
 - `print_info(text: str) -> None`: e.g. `*** Console de processus distant Réinitialisée ***`
 - `clear_console() -> None`
 - `set_font_size(points: int) -> None`

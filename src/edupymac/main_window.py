@@ -668,10 +668,8 @@ class MainWindow(QMainWindow):
         palette = theme.palette(name)
         QApplication.setPalette(palette)
         self.setStyleSheet(theme.stylesheet(name))
-        # After setStyleSheet, whose repolish would restore the old palette.
-        console_palette = QPalette(palette)  # console text in the « # Créé par » colour
-        console_palette.setColor(QPalette.ColorRole.Text, QColor(comment_color(name)))
-        self.console.setPalette(console_palette)
+        # Only the Python version greeting is coloured, in the « # Créé par » colour.
+        self.console.set_banner_color(QColor(comment_color(name)))
         for action_id, icon_name in ICONS.items():
             if action_id in self.commands:
                 self.commands[action_id].setIcon(icons.icon(icon_name, palette))

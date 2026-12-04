@@ -223,7 +223,7 @@ class RunController(QObject):
             if previous in ("inactive", "error"):  # a new interpreter is up
                 if not self._banner_shown and self.client.python_version:
                     self._banner_shown = True
-                    self.console.append_output(self.banner())
+                    self.console.append_output(self.banner(), "banner")
                 self.console.show_prompt()
         elif state == "error":
             bar.showMessage("L'interpréteur s'est arrêté.")
