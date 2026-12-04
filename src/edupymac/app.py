@@ -1,7 +1,9 @@
 """Application entry point."""
 
 import sys
+from pathlib import Path
 
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 from edupymac import APP_NAME, ORG_NAME, __version__
@@ -14,6 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(__version__)
+    app.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "edupymac.svg")))
     # Fusion paints every widget with EduPython's palette (the macOS style ignores it).
     app.setStyle("Fusion")
 
