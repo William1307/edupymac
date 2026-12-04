@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
 
     window = MainWindow()
     window.show()
+    window.open_startup_module()
     window.running.start()
     return app.exec()
 

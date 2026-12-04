@@ -94,8 +94,9 @@ def text_of(events, stream=None):
     )
 
 
-def test_runner_says_ready_first(runner):
-    assert runner.events == [{"ev": "ready"}]
+def test_runner_says_ready_first_with_its_version(runner):
+    # The runner is started with this test's interpreter.
+    assert runner.events == [{"ev": "ready", "version": sys.version, "platform": sys.platform}]
 
 
 def test_run_outputs_in_order_with_both_streams(runner, tmp_path):

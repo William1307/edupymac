@@ -1,22 +1,24 @@
 """New-file templates, as offered by EduPython's "Nouveau fichier…" (Lycée / Python / Tortue)."""
 
 import getpass
+import sys
 from datetime import date
 
 TEMPLATE_NAMES: tuple[str, ...] = ("Lycée", "Python", "Tortue")
 
 _BODIES: dict[str, str] = {
     "Lycée": "from lycee import *\n\n",
-    "Python": "\n",
+    "Python": "\n\n",
     "Tortue": "from turtle import *\n\n\n\ndone()  # garde la fenêtre de la tortue ouverte\n",
 }
 
 
 def header(user: str | None = None, today: date | None = None) -> str:
-    """EduPython's first line: ``# Créé par <user>, le <jj/mm/aaaa> avec EduPython``."""
+    """EduPython's first line: ``# Créé par <user>, le <jj/mm/aaaa> en Python 3.x``."""
     user = user or _user_name()
     today = today or date.today()
-    return f"# Créé par {user}, le {today:%d/%m/%Y} avec edupymac\n"
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    return f"# Créé par {user}, le {today:%d/%m/%Y} en Python {version}\n"
 
 
 def render(name: str, user: str | None = None, today: date | None = None) -> str:
@@ -28,7 +30,7 @@ def render(name: str, user: str | None = None, today: date | None = None) -> str
 
 def cursor_line(name: str) -> int:
     """1-based line where the cursor should start in a new file from ``name``."""
-    return {"Lycée": 3, "Python": 2, "Tortue": 4}[name]
+    return {"Lycée": 3, "Python": 3, "Tortue": 4}[name]  # EduPython's module1 starts at 3:1
 
 
 def _user_name() -> str:

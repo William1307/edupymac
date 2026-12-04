@@ -1,3 +1,4 @@
+import sys
 from datetime import date
 
 import pytest
@@ -7,7 +8,8 @@ from edupymac import templates
 
 def test_header_matches_edupython_format():
     text = templates.header("alice", date(2026, 9, 1))
-    assert text == "# Créé par alice, le 01/09/2026 avec edupymac\n"
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    assert text == f"# Créé par alice, le 01/09/2026 en Python {version}\n"
 
 
 @pytest.mark.parametrize("name", templates.TEMPLATE_NAMES)

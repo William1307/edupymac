@@ -53,8 +53,12 @@ MENUS: tuple[MenuSpec, ...] = (
         "file",
         "&Fichier",
         (
-            # EduPython: "Nouveau Fichier..." asks for a template (Lycée / Python / Tortue).
-            ActionSpec("new", "&Nouveau fichier…", (SK.New,), tip="Nouveau fichier"),
+            # Ctrl+N opens a new module at once, as in PyScripter; "Nouveau fichier…" asks
+            # for a template (Lycée / Python / Tortue).
+            ActionSpec(
+                "new_module", "Nouveau &module Python", (SK.New,), tip="Nouveau module Python"
+            ),
+            ActionSpec("new", "&Nouveau fichier…", ("Ctrl+Shift+N",), tip="Nouveau fichier"),
             ActionSpec("open", "&Ouvrir…", (SK.Open,), tip="Ouvrir"),
             SubMenuSpec("recent", "Fichiers &récents"),
             SEPARATOR,

@@ -56,6 +56,7 @@ class EditingController(QObject):
         c = window.commands
         handlers = {
             "new": lambda: self.new_file(),
+            "new_module": lambda: self.new_file("Python"),
             "open": lambda: self.open_dialog(),
             "save": lambda: self.tabs.save(),
             "save_as": lambda: self.tabs.save_as(),
