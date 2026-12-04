@@ -138,6 +138,7 @@ class EditorCompleter(QObject):
         if anchor is None or line != anchor[0] or col < anchor[1]:
             self.popup.close()
             return
+        # isprintable: Backspace's \x08 must refilter, not close.
         if key in _NAVIGATION_KEYS or (text.isprintable() and text and not _is_ident(text)):
             self.popup.close()
             return

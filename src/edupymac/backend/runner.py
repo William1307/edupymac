@@ -226,8 +226,8 @@ class Runner:
             if frame is None:
                 exec(compiled, self._namespace)
             else:
-                # Paused: run in the frame being looked at. This runs inside the debugger's
-                # trace callback, where CPython suspends tracing: the console code is not traced.
+                # Paused: run in the frame being looked at. Tracing is off here: suspended inside
+                # the trace callback, or already cleared at an exception pause.
                 exec(compiled, frame.f_globals, frame.f_locals)
         except BaseException as exc:  # noqa: BLE001
             self._pending.clear()

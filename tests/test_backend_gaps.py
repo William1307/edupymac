@@ -212,6 +212,18 @@ def test_ctrl_c_at_an_exception_pause_reports_nothing(runner, tmp_path):
     assert "ZeroDivisionError" not in text_of(events)
 
 
+def test_console_code_at_an_exception_pause_leaves_tracing_off(runner, tmp_path):
+    # The run has ended at an exception pause: console code must not switch tracing back on.
+    path = script(tmp_path, "def f():\n    return 1\n1 / 0\n")
+    assert debug(runner, path)[-1]["exception"]["type"] == "ZeroDivisionError"
+    runner.send({"cmd": "exec", "code": "import sys\nprint(sys.gettrace())\n"})
+    assert text_of(runner.until("paused")) == "None\n"
+    runner.send({"cmd": "debug_quit"})
+    runner.until("done")
+    events = runner.run_cmd({"cmd": "exec", "code": "import sys\nprint(sys.gettrace())\n"})
+    assert text_of(events) == "None\n"
+
+
 def test_watches_changed_while_running_queue_no_extra_pause(runner, tmp_path):
     path = script(tmp_path, "a = 1\nb = input()\nc = 3\n")
     debug(runner, path, [1, 3])
