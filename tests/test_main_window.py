@@ -20,7 +20,6 @@ def test_menu_bar_matches_edupython(window):
         "Edition",
         "Rechercher",
         "Affichage",
-        "Projet",
         "Exécuter",
         "Outils",
         "Aide",
@@ -121,8 +120,8 @@ ALWAYS_ENABLED = {
     "install_module",
     "preferences",
     "styles",
+    "reset_all",
 }
-NOT_YET_IMPLEMENTED = {"print", "reset_all", "project_new", "project_open"}
 
 
 def test_enabled_actions_without_a_document(window):
@@ -130,12 +129,9 @@ def test_enabled_actions_without_a_document(window):
     assert enabled == ALWAYS_ENABLED
 
 
-def test_unimplemented_actions_stay_disabled_with_a_tooltip(window):
-    window.editing.new_file("Python")
-    for action_id in NOT_YET_IMPLEMENTED:
-        action = window.commands[action_id]
-        assert not action.isEnabled()
-        assert "bientôt disponible" in action.toolTip()
+def test_every_action_is_implemented(window):
+    missing = [k for k, a in window.commands.items() if not a.property("implemented")]
+    assert missing == []
 
 
 def test_zoom_changes_and_persists_font_size(window, settings):
@@ -175,3 +171,30 @@ def test_recent_files_menu(window, settings):
     settings.add_recent_file("/tmp/a.py")
     texts = [a.text() for a in window.menus["recent"].actions() if not a.isSeparator()]
     assert texts == ["/tmp/a.py", "/tmp/b.py", "Effacer la liste"]
+
+
+def test_reset_all_restores_preferences_and_layout_after_confirming(window, settings, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+
+    asked = []
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *a: asked.append(a) or QMessageBox.StandardButton.Yes
+    )
+    settings.set_font_size(DEFAULT_FONT_SIZE + 5)
+    settings.set_theme("clair")
+    window.docks["watches"].setFloating(False)
+    window.commands["reset_all"].trigger()
+    assert asked[0][-1] == QMessageBox.StandardButton.No  # No is the default button
+    assert settings.font_size() == DEFAULT_FONT_SIZE
+    assert window.docks["console"].widget().font().pointSize() == DEFAULT_FONT_SIZE
+    assert settings.theme() == "sombre"
+    assert window.saveState() == window._default_state
+
+
+def test_reset_all_does_nothing_when_refused(window, settings, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.No)
+    settings.set_theme("clair")
+    window.commands["reset_all"].trigger()
+    assert settings.theme() == "clair"

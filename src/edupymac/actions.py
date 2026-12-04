@@ -117,17 +117,8 @@ MENUS: tuple[MenuSpec, ...] = (
             ),
         ),
     ),
-    # Inherited from PyScripter. Its exact items are still to check (docs/reference.md).
-    MenuSpec(
-        "project",
-        "&Projet",
-        (
-            ActionSpec("project_new", "&Nouveau projet"),
-            ActionSpec("project_open", "&Ouvrir un projet…"),
-            ActionSpec("project_save", "&Enregistrer le projet"),
-            ActionSpec("project_save_as", "Enregistrer le projet &sous…"),
-        ),
-    ),
+    # EduPython's Projet menu (inherited from PyScripter) is left out: lycée students don't
+    # use projects, and its items are unknown (docs/reference.md).
     # EduPython shortcuts (Windows Ctrl = Cmd here): Ctrl+F9 run, Ctrl+F7 run selection,
     # Ctrl+F2 stop. Mac-style alternates (Cmd+R, Cmd+.) come second. Debug keys are
     # PyScripter defaults, still to confirm against EduPython.

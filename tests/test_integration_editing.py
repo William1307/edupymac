@@ -70,3 +70,19 @@ def test_file_explorer_opens_files(window, tmp_path):
     path.write_text("print(1)\n", encoding="utf-8")
     window.file_explorer.file_activated.emit(str(path))
     assert window.editing.current_path() == path
+
+
+def test_print_writes_the_document_black_on_white(window, tmp_path):
+    from PyQt6.Qsci import QsciPrinter, QsciScintilla
+    from PyQt6.QtPrintSupport import QPrinter
+
+    assert not window.commands["print"].isEnabled()  # nothing to print yet
+    editor = window.editing.open_text("print('bonjour')\n" * 80)
+    assert window.commands["print"].isEnabled()
+    printer = QsciPrinter()
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(str(tmp_path / "out.pdf"))
+    window.editing.print_to(printer, editor)
+    assert (tmp_path / "out.pdf").read_bytes().startswith(b"%PDF")
+    mode = editor.SendScintilla(QsciScintilla.SCI_GETPRINTCOLOURMODE)
+    assert mode == QsciScintilla.SC_PRINT_BLACKONWHITE

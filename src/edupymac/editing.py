@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.Qsci import QsciScintilla
+from PyQt6.Qsci import QsciPrinter, QsciScintilla
 from PyQt6.QtCore import QObject, QTimer
-from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog
+from PyQt6.QtPrintSupport import QPrintDialog
+from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog
 
 from edupymac import APP_NAME, templates
 from edupymac.editor import CodeEditor
@@ -23,6 +24,7 @@ DOCUMENT_ACTIONS = (
     "save",
     "save_as",
     "save_all",
+    "print",
     "close",
     "close_all",
     "toggle_comment",
@@ -56,6 +58,7 @@ class EditingController(QObject):
             "save": lambda: self.tabs.save(),
             "save_as": lambda: self.tabs.save_as(),
             "save_all": lambda: self.tabs.save_all(),
+            "print": self.print_dialog,
             "close": lambda: self.tabs.close_editor(),
             "close_all": lambda: self.tabs.close_all(),
             "undo": lambda: self._on_focus("undo"),
@@ -156,6 +159,25 @@ class EditingController(QObject):
             editor.textChanged.connect(lambda e=editor: self._on_text_changed(e))
             editor.breakpoints_changed.connect(self._update_title)
         self._update_central_and_title()
+
+    # ---- printing ---------------------------------------------------
+    def print_dialog(self) -> None:
+        """Fichier → Imprimer: the system print dialog, then the current document."""
+        editor = self.tabs.current_editor()
+        if editor is None:
+            return
+        printer = QsciPrinter()
+        printer.setDocName(self.tabs.title_of(editor))
+        if QPrintDialog(printer, self.w).exec() == QDialog.DialogCode.Accepted:
+            self.print_to(printer, editor)
+
+    @staticmethod
+    def print_to(printer: QsciPrinter, editor: CodeEditor) -> None:
+        """Print ``editor`` in black on white, whatever the theme (the dark one wastes ink)."""
+        editor.SendScintilla(
+            QsciScintilla.SCI_SETPRINTCOLOURMODE, QsciScintilla.SC_PRINT_BLACKONWHITE
+        )
+        printer.printRange(editor)
 
     # ---- editing ----------------------------------------------------
     def _on_focus(self, method: str) -> None:

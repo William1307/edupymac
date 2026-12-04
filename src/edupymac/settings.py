@@ -92,3 +92,12 @@ class Settings(QObject):
     def clear_recent_files(self) -> None:
         self._s.setValue("files/recent", [])
         self.recent_files_changed.emit()
+
+    # --- everything ----------------------------------------------------
+    def reset(self) -> None:
+        """Forget every setting (Outils → Réinitialiser edupymac) and tell the UI."""
+        self._s.clear()
+        self._s.sync()
+        self.font_size_changed.emit(self.font_size())
+        self.theme_changed.emit(self.theme())
+        self.recent_files_changed.emit()
