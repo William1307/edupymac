@@ -52,6 +52,7 @@ class ConsoleWidget(QPlainTextEdit):
             "stdout": _format(None),
             "stderr": _format(_STDERR),
             "info": _format(_INFO),
+            "banner": _format(None),
         }
         self._history: list[str] = []
         self._history_index = 0
@@ -122,6 +123,10 @@ class ConsoleWidget(QPlainTextEdit):
         else:
             self.setTextCursor(cursor)
         self.ensureCursorVisible()
+
+    def set_banner_color(self, color: QColor) -> None:
+        """Colour of later ``"banner"`` output (the Python version greeting)."""
+        self._formats["banner"] = _format(color)
 
     def print_info(self, text: str) -> None:
         """Print a muted informational line."""

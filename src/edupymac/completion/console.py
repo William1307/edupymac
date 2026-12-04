@@ -1,13 +1,13 @@
-"""Tab completion for the console's input line."""
+"""Tab and as-you-type completion for the console's input line."""
 
 from __future__ import annotations
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication
 
+from edupymac.completion.editor import DOT_DELAY_MS, MIN_WORD
 from edupymac.completion.engine import Completion, CompletionEngine
-from edupymac.completion.popup import CompletionPopup
+from edupymac.completion.popup import CURSOR_GAP, CompletionPopup
 from edupymac.console import CONTINUATION_PROMPT, PROMPT, ConsoleWidget
 
 _NAVIGATION_KEYS = (
@@ -24,9 +24,34 @@ def _is_ident(ch: str) -> bool:
     return ch.isalnum() or ch == "_"
 
 
+def _word_start(text: str, col: int) -> int:
+    while col > 0 and _is_ident(text[col - 1]):
+        col -= 1
+    return col
+
+
 def _is_import(line: str) -> bool:
     stripped = line.strip()
     return stripped.startswith(("import ", "from "))
+
+
+def _in_string_or_comment(code: str) -> bool:
+    """Whether the end of one line of ``code`` is inside a string or a comment."""
+    quote, i = "", 0
+    while i < len(code):
+        if quote:
+            if code[i] == "\\":
+                i += 1
+            elif code.startswith(quote, i):
+                i += len(quote) - 1
+                quote = ""
+        elif code[i] == "#":
+            return True
+        elif code[i] in "'\"":
+            quote = code[i] * 3 if code.startswith(code[i] * 3, i) else code[i]
+            i += len(quote) - 1
+        i += 1
+    return bool(quote)
 
 
 class ConsoleCompleter(QObject):
@@ -45,6 +70,10 @@ class ConsoleCompleter(QObject):
         self._details_ctx: tuple[str, int, int] | None = None
         self._pending_ctx: tuple[str, int, int] = ("", 1, 0)
         self._details_ids: dict[int, tuple[int, str]] = {}
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(DOT_DELAY_MS)
+        self._timer.timeout.connect(self._on_typing_pause)
         self.popup.details_requested.connect(self._on_details_requested)
         engine.details_ready.connect(self._on_details)
         engine.completions_ready.connect(self._on_completions)
@@ -59,11 +88,18 @@ class ConsoleCompleter(QObject):
             self.detach(self._console)
         self._console = console
         console.installEventFilter(self)
+        console.destroyed.connect(self._forget)
+
+    def _forget(self) -> None:
+        # The console was deleted without detach: no timer or reply may touch it.
+        self._console = None
+        self._pending = None
 
     def detach(self, console: ConsoleWidget) -> None:
         """Stop handling ``console``."""
         if self._console is console:
             console.removeEventFilter(self)
+            console.destroyed.disconnect(self._forget)
             self._console = None
             self._pending = None
             self.popup.close()
@@ -96,9 +132,8 @@ class ConsoleCompleter(QObject):
 
     def _close_if_unfocused(self) -> None:
         console = self._console
-        if console is not None and not console.hasFocus():
-            if QApplication.activeWindow() is not self.popup:
-                self.popup.close()
+        if console is not None and not console.hasFocus() and not self.popup.has_focus():
+            self.popup.close()
 
     # ------------------------------------------------------------------ input line
 
@@ -154,12 +189,13 @@ class ConsoleCompleter(QObject):
         if not items:
             self.popup.close()
             return
-        start = col
-        while start > 0 and _is_ident(text[start - 1]):
-            start -= 1
+        start = _word_start(text, col)
         self._anchor = (block, start)
         if pending[2] and len(items) == 1:
             self._insert(items[0])
+            return
+        if len(items) == 1 and items[0].name == text[start:col]:
+            self.popup.close()  # nothing left to complete
             return
         self._details_ctx = self._pending_ctx
         self._details_ids = {}
@@ -185,7 +221,8 @@ class ConsoleCompleter(QObject):
         console = self._console
         assert console is not None
         rect = console.cursorRect()
-        return console.mapToGlobal(rect.bottomLeft())
+        # cursorRect is relative to the viewport, not the widget frame.
+        return console.viewport().mapToGlobal(rect.topLeft() + QPoint(CURSOR_GAP, 0))
 
     def _insert(self, completion: Completion) -> None:
         console = self._console
@@ -193,10 +230,7 @@ class ConsoleCompleter(QObject):
         if console is None or state is None:
             return
         text, col, _ = state
-        start = col
-        while start > 0 and _is_ident(text[start - 1]):
-            start -= 1
-        prefix = text[start:col]
+        prefix = text[_word_start(text, col) : col]
         if completion.name.startswith(prefix) and completion.name != prefix:
             cursor = console.textCursor()
             cursor.insertText(completion.name[len(prefix) :])
@@ -206,7 +240,11 @@ class ConsoleCompleter(QObject):
 
     def _after_key(self, key: int, text: str) -> None:
         console = self._console
-        if console is None or not self.popup.isVisible():
+        if console is None:
+            return
+        if not self.popup.isVisible():
+            if text and _is_ident(text):
+                self._timer.start()
             return
         state = self._input_state()
         anchor = self._anchor
@@ -225,3 +263,21 @@ class ConsoleCompleter(QObject):
             self.popup.close()
             return
         self.popup.filter(prefix)
+        current = self.popup.current_completion()
+        # Fully typed: close, so Enter runs the line instead of "accepting" the word.
+        if self.popup.count() == 1 and current is not None and current.name == prefix:
+            self.popup.close()
+        if self.popup.isVisible():
+            self.popup.move(self._popup_position())
+
+    def _on_typing_pause(self) -> None:
+        state = self._input_state()
+        if self.popup.isVisible() or state is None or not self._can_complete():
+            return
+        text, col, block = state
+        if self._pending and self._pending[:2] == (block, col):
+            return  # e.g. Tab was pressed first: a new request would drop its reply
+        word = text[_word_start(text, col) : col]
+        if len(word) >= MIN_WORD and not word[0].isdigit():
+            if not _in_string_or_comment(text[:col]):
+                self._request(auto_insert=False)

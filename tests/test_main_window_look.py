@@ -2,7 +2,7 @@
 
 from PyQt6.Qsci import QsciScintilla
 from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QColor, QIcon, QPalette
+from PyQt6.QtGui import QColor, QIcon, QPalette, QTextFormat
 from PyQt6.QtWidgets import QApplication, QTabBar, QTabWidget
 
 from edupymac import icons, theme
@@ -54,6 +54,32 @@ def test_theme_choice_sets_edupythons_colours(window, settings):
     settings.set_theme("sombre")
     assert QApplication.palette().color(QPalette.ColorRole.Window).name() == "#3a474e"
     assert QApplication.palette().color(QPalette.ColorRole.Base).name() == "#1f1f26"
+
+
+def test_only_the_console_banner_has_the_colour_of_the_cree_par_comment(window, settings, qtbot):
+    console = window.console
+
+    def colour_of(text: str) -> str:
+        found = console.document().find(text)
+        return found.charFormat().foreground().color().name()
+
+    settings.set_theme("sombre")
+    assert console.palette().color(QPalette.ColorRole.Text) == QApplication.palette().color(
+        QPalette.ColorRole.Text
+    )
+    console.append_output("Python 3.13 (banner)\n", "banner")
+    assert colour_of("banner") == "#c38e30"
+    console.show_prompt()
+    qtbot.keyClicks(console, "typed")
+    assert (
+        not console.document()
+        .find("typed")
+        .charFormat()
+        .hasProperty(QTextFormat.Property.ForegroundBrush)
+    )  # so typed text takes the palette's text colour (white in sombre)
+    settings.set_theme("clair")
+    console.append_output("again (banner2)\n", "banner")
+    assert colour_of("banner2") == "#008000"
 
 
 def test_automatique_follows_macos(monkeypatch):

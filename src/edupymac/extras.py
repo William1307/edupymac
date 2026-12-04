@@ -14,8 +14,8 @@ from edupymac.tools import (
     InstallModuleDialog,
     JupyterDialog,
     JupyterServer,
+    SqliteInstallDialog,
     launch_sqlite_browser,
-    show_sqlite_browser_missing,
 )
 
 if TYPE_CHECKING:
@@ -50,8 +50,14 @@ class ExtrasController(QObject):
 
     # ---- Outils -----------------------------------------------------
     def open_sqlite_browser(self) -> None:
-        if not launch_sqlite_browser():
-            show_sqlite_browser_missing(self.w)
+        """Launch DB Browser for SQLite, installing it first if it is missing."""
+        if launch_sqlite_browser():
+            return
+        dialog = self._dialogs.get("sqlite_install")
+        if dialog is None:
+            dialog = SqliteInstallDialog(self.w)
+            self._dialogs["sqlite_install"] = dialog
+        dialog.start()
 
     def open_jupyter(self) -> None:
         dialog = self._dialogs.get("jupyter")
@@ -125,5 +131,7 @@ class ExtrasController(QObject):
 
     def shutdown(self) -> None:
         self.jupyter.stop()
+        if "sqlite_install" in self._dialogs:
+            self._dialogs["sqlite_install"].stop()
         for dialog in self._dialogs.values():
             dialog.close()

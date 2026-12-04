@@ -115,7 +115,9 @@ Message constructors and parsing shared by both sides (`encode(msg: dict) -> byt
 - `__init__(self, python: str | None = None, parent=None)`
 - `start() -> None` (async; emits `state_changed("ready")` once the runner says `ready`),
   `restart() -> None`, `shutdown() -> None`
-- `run_file(path: str) -> None`, `run_code(code: str) -> None`,
+- `run_file(path: str, source: str | None = None) -> None`: with `source`, runs that text
+  (the unsaved editor buffer) instead of the file; `path` may be `"<title>"` for an untitled
+  document. `run_code(code: str) -> None`,
   `send_input(value: str | None) -> None`
 - `stop() -> None`: SIGINT. If there is no `done` within 2 s, kill the process, restart it,
   and emit `restarted`.
@@ -156,6 +158,9 @@ A REPL view that knows nothing about processes. The leader connects it to `Pytho
 - `show_prompt(continuation: bool = False) -> None`
 - `append_output(text: str, stream: str = "stdout") -> None`: inserted **above** the current
   prompt line, if one is shown. `stderr` is in red. `"info"` is in a muted colour.
+  `"banner"` (the Python version greeting) is in the colour set by
+  `set_banner_color(color: QColor) -> None`; everything else, typed text included, is in
+  the palette's text colour.
 - `print_info(text: str) -> None`: e.g. `*** Console de processus distant Réinitialisée ***`
 - `clear_console() -> None`
 - `set_font_size(points: int) -> None`
@@ -252,7 +257,7 @@ Runner rules:
 - `input()` keeps working during a debug run.
 
 ### `PythonClient` additions
-- `debug_file(path: str, breakpoints: dict[str, set[int]]) -> None`: only when `"ready"`; the state becomes `"busy"`.
+- `debug_file(path: str, breakpoints: dict[str, set[int]], source: str | None = None) -> None` (`source` as in `run_file`; breakpoints of an untitled tab are keyed `"<title>"`): only when `"ready"`; the state becomes `"busy"`.
 - `set_breakpoints(path: str, lines: set[int]) -> None`: any time while the process is up.
 - `step_into()`, `step_over()`, `step_out()`, `resume()` and `run_to(path: str, line: int)`: only while `"paused"`; the state becomes `"busy"`.
 - `set_watches(expressions: list[str]) -> None`: any time. Remember the list and send it with the next `debug`. If paused, the runner replies with a fresh `paused`.
@@ -299,9 +304,11 @@ Output from these tools goes to the **Sorties** panel. Tests must never touch th
   - `set_font_size(points: int) -> None`
 - `tools/sqlite.py`:
   - `SQLITE_DOWNLOAD_URL = "https://sqlitebrowser.org/dl/"`
-  - `find_sqlite_browser(search_dirs: list[Path] | None = None) -> Path | None`: looks for `DB Browser for SQLite.app` in `/Applications` and `~/Applications`
+  - `find_sqlite_browser(search_dirs: list[Path] | None = None) -> Path | None`: looks for `DB Browser for SQLite.app` in the copy bundled in `edupymac.app/Contents/Helpers`, then edupymac's data folder (`data_dir()`), then `/Applications` and `~/Applications`
+  - `install_sqlite_browser(dest, progress=None, cancelled=..., url=DMG_URL, sha256=DMG_SHA256) -> Path`: downloads the pinned official dmg, checks its SHA-256, copies the app into `dest`; raises `InstallError` / `InstallCancelled` (French messages) and leaves no partial files. Used by `scripts/package_macos.sh` too
+  - `SqliteInstallDialog(parent, dest=None)`: non-modal progress dialog that installs into `data_dir()` on a worker thread, then launches the app; `start()`, `is_running()`, `stop()`, signal `installed(str)`
   - `launch_sqlite_browser(db_path: str | None = None, app: Path | None = None) -> bool`: runs `open -a <app> [db_path]` detached, and returns `False` if the app is not found
-  - `show_sqlite_browser_missing(parent) -> None`: a French QMessageBox explaining how to install it, with a button that opens the download page
+  - `show_sqlite_browser_missing(parent, error: str = "") -> None`: the last resort after a failed automatic install: a French QMessageBox explaining how to install it, with a button that opens the download page
 - `tools/pip.py`:
   - `class PipInstaller(QObject)`, `__init__(self, python: str, parent=None)`:
     - `install(names: list[str], proxy: str | None = None, upgrade: bool = False) -> None`, run asynchronously with QProcess

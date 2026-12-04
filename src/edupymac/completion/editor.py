@@ -1,17 +1,31 @@
-"""Tab completion, dot completion and calltips for a ``CodeEditor``."""
+"""Tab, dot and as-you-type completion, and calltips, for a ``CodeEditor``."""
 
 from __future__ import annotations
 
-from PyQt6.Qsci import QsciScintilla
+from PyQt6.Qsci import QsciLexerPython, QsciScintilla
 from PyQt6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication
 
 from edupymac.completion.engine import Completion, CompletionEngine
-from edupymac.completion.popup import CompletionPopup
+from edupymac.completion.popup import CURSOR_GAP, CompletionPopup
 from edupymac.editor import CodeEditor
 
-DOT_DELAY_MS = 250
+DOT_DELAY_MS = 250  # also the pause after typing a word before the list pops up
+MIN_WORD = 2  # letters typed before the list pops up by itself, as in PyScripter
+_L = QsciLexerPython
+_NO_POPUP_STYLES = {
+    _L.Comment,
+    _L.CommentBlock,
+    _L.DoubleQuotedString,
+    _L.SingleQuotedString,
+    _L.TripleSingleQuotedString,
+    _L.TripleDoubleQuotedString,
+    _L.UnclosedString,
+    _L.DoubleQuotedFString,
+    _L.SingleQuotedFString,
+    _L.TripleSingleQuotedFString,
+    _L.TripleDoubleQuotedFString,
+}
 _NAVIGATION_KEYS = (
     Qt.Key.Key_Left,
     Qt.Key.Key_Right,
@@ -57,6 +71,13 @@ class EditorCompleter(QObject):
         if editor not in self._editors:
             self._editors.append(editor)
             editor.installEventFilter(self)
+            # Closed tabs are deleted without detach: forget them so no timer or reply
+            # touches the deleted editor.
+            editor.destroyed.connect(lambda: self._forget(editor))
+
+    def _forget(self, editor: CodeEditor) -> None:
+        if editor in self._editors:
+            self._editors.remove(editor)
 
     def detach(self, editor: CodeEditor) -> None:
         """Stop handling ``editor``."""
@@ -96,10 +117,8 @@ class EditorCompleter(QObject):
         return False
 
     def _close_if_unfocused(self, editor: QObject) -> None:
-        if isinstance(editor, CodeEditor) and not editor.hasFocus():
-            active = QApplication.activeWindow()
-            if active is not self.popup:
-                self.popup.close()
+        if editor in self._editors and not editor.hasFocus() and not self.popup.has_focus():
+            self.popup.close()
 
     @staticmethod
     def _is_plain_tab(event: QKeyEvent) -> bool:
@@ -122,9 +141,10 @@ class EditorCompleter(QObject):
     def _after_key(self, editor: CodeEditor, key: int, text: str) -> None:
         if editor not in self._editors:
             return
-        if self.popup.isVisible():
+        was_open = self.popup.isVisible()
+        if was_open:
             self._refresh_popup(editor, key, text)
-        if text == ".":
+        if text == "." or (text and _is_ident(text) and not was_open):
             self._dot_timer.start()
             self._dot_editor = editor
         elif text == "(":
@@ -147,14 +167,33 @@ class EditorCompleter(QObject):
             self.popup.close()
             return
         self.popup.filter(prefix)
+        current = self.popup.current_completion()
+        # Fully typed: close, so Enter makes a new line instead of "accepting" the word.
+        if self.popup.count() == 1 and current is not None and current.name == prefix:
+            self.popup.close()
+        if self.popup.isVisible():
+            self.popup.move(self._popup_position(editor, col, line))
 
     def _on_dot_timeout(self) -> None:
         editor = getattr(self, "_dot_editor", None)
-        if editor is None or editor not in self._editors:
+        if editor is None or editor not in self._editors or self.popup.isVisible():
             return
         line, col = editor.getCursorPosition()
-        if col > 0 and editor.text(line)[col - 1] == ".":
+        pending = self._pending
+        if col == 0 or (pending and pending["editor"] is editor and pending["pos"] == (line, col)):
+            return  # e.g. Tab was pressed first: a new request would drop its reply
+        if editor.text(line)[col - 1] == "." or self._word_allows_popup(editor, line, col):
             self._request_completion(editor, auto_insert=False)
+
+    def _word_allows_popup(self, editor: CodeEditor, line: int, col: int) -> bool:
+        word = editor.text(line)[self._word_start(editor, line, col) : col]
+        if len(word) < MIN_WORD or word[0].isdigit():
+            return False
+        pos = editor.positionFromLineIndex(line, col)
+        styled = editor.SendScintilla(QsciScintilla.SCI_GETENDSTYLED)
+        if styled < pos:  # the lexer styles lazily, on paint
+            editor.SendScintilla(QsciScintilla.SCI_COLOURISE, styled, pos)
+        return editor.SendScintilla(QsciScintilla.SCI_GETSTYLEAT, pos - 1) not in _NO_POPUP_STYLES
 
     # ------------------------------------------------------------------ completion
 
@@ -189,9 +228,12 @@ class EditorCompleter(QObject):
         if pending["auto_insert"] and len(items) == 1:
             self._insert(items[0])
             return
+        if len(items) == 1 and items[0].name == editor.text(line)[start:col]:
+            self.popup.close()  # nothing left to complete
+            return
         self._details_ctx = (editor, editor.text(), line + 1, col)
         self._details_ids = {}
-        self.popup.show_completions(items, self._popup_position(editor, start, line))
+        self.popup.show_completions(items, self._popup_position(editor, col, line))
 
     def _on_details_requested(self, completion: Completion) -> None:
         ctx = self._details_ctx
@@ -219,11 +261,12 @@ class EditorCompleter(QObject):
 
     @staticmethod
     def _popup_position(editor: CodeEditor, col: int, line: int) -> QPoint:
+        """Global top-left for the popup: just right of the caret, top aligned with its line."""
         pos = editor.positionFromLineIndex(line, col)
         x = editor.SendScintilla(QsciScintilla.SCI_POINTXFROMPOSITION, 0, pos)
         y = editor.SendScintilla(QsciScintilla.SCI_POINTYFROMPOSITION, 0, pos)
-        height = editor.SendScintilla(QsciScintilla.SCI_TEXTHEIGHT, line)
-        return editor.mapToGlobal(QPoint(x, y + height))
+        # Scintilla coordinates are relative to the viewport, not the widget frame.
+        return editor.viewport().mapToGlobal(QPoint(x + CURSOR_GAP, y))
 
     def _insert(self, completion: Completion) -> None:
         editor = getattr(self, "_pending_editor", None)

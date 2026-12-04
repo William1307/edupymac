@@ -670,11 +670,13 @@ def test_popup_never_takes_the_focus_from_the_editor(popup):
     assert popup.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
 
-def test_popup_list_and_docstring_sit_side_by_side(popup):
-    popup.show_completions(items("abc"), QPoint())
-    list_box, doc_box = popup._list.geometry(), popup._doc.geometry()
-    assert popup._list.isVisible() and popup._doc.isVisible()
-    assert list_box.right() < doc_box.left()
+def test_popup_info_sits_under_the_list(popup):
+    popup.show_completions(
+        [Completion(name="abc", complete="", type="function", signature="abc(x)")], QPoint()
+    )
+    list_box, info_box = popup._list.geometry(), popup._info.geometry()
+    assert popup._list.isVisible() and popup._info.isVisible()
+    assert list_box.bottom() < info_box.top()
 
 
 def test_popup_escape_is_consumed(popup):
@@ -691,13 +693,25 @@ def test_popup_handles_keys_sent_to_it_directly(popup):
     assert not popup.isVisible()
 
 
-def test_popup_row_text_is_name_then_french_type(popup):
+def test_popup_row_holds_just_the_name(popup):
     popup.show_completions([Completion(name="randint", complete="", type="function")], QPoint())
-    assert popup._list.item(0).text() == "randint  fonction"
+    assert popup._list.item(0).text() == "randint"
 
 
-def test_popup_docstring_pane_is_read_only(popup):
-    assert popup._doc.isReadOnly()
+def test_popup_bolds_the_typed_part(popup):
+    popup.show_completions([Completion(name="print", complete="nt", type="function")], QPoint())
+    assert popup.typed_prefix() == "pri"
+    popup.filter("prin")
+    assert popup.typed_prefix() == "prin"
+
+
+def test_popup_shows_only_a_short_summary():
+    from edupymac.completion.popup import SUMMARY_MAX, summary
+
+    head, text = summary("f", "f(x)", "f(x)\n\nFirst para\nwrapped.\n\nSecond para.")
+    assert (head, text) == ("f(x)", "First para wrapped.")
+    _, long = summary("g", "", "word " * 100)
+    assert len(long) == SUMMARY_MAX and long.endswith("…")
 
 
 # --- second pass: survivors of the re-run -----------------------------------------------

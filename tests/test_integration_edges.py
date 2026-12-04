@@ -42,14 +42,7 @@ def test_debug_with_no_document_open_does_nothing(live_window):
     assert live_window.running.client.state == "ready"
 
 
-def test_debug_of_an_untitled_document_whose_save_is_cancelled(live_window):
-    live_window.editing.new_file("Python")
-    with mock.patch.object(live_window.editor_tabs, "save", return_value=False):
-        assert live_window.debugging.debug_or_continue() is False
-    assert live_window.running.client.state == "ready"
-
-
-def test_run_to_cursor_without_a_saved_file_does_nothing(live_window):
+def test_run_to_cursor_when_not_paused_does_nothing(live_window):
     live_window.editing.new_file("Python")
     live_window.debugging.run_to_cursor()
     with mock.patch.object(live_window.editor_tabs, "current_editor", return_value=None):
@@ -57,12 +50,13 @@ def test_run_to_cursor_without_a_saved_file_does_nothing(live_window):
     assert live_window.running.client.state == "ready"
 
 
-def test_all_breakpoints_is_empty_without_breakpoints_or_paths(window, tmp_path):
+def test_all_breakpoints_skips_documents_without_breakpoints(window, tmp_path):
     assert window.debugging.all_breakpoints() == {}
     untitled = window.editing.new_file("Python")
-    untitled.toggle_breakpoint(1)  # not saved: no path to send
+    untitled.toggle_breakpoint(1)  # not saved: named after its tab
     _open(window, tmp_path, "a = 1\n")  # saved, but no breakpoint
-    assert window.debugging.all_breakpoints() == {}
+    title = window.editor_tabs.title_of(untitled)
+    assert window.debugging.all_breakpoints() == {f"<{title}>": {1}}
 
 
 # --- DebugController: paths --------------------------------------------------------------
@@ -262,8 +256,8 @@ def test_very_long_author_round_trips(settings):
 # --- RunController additions -------------------------------------------------------------
 
 
-def test_save_for_run_with_no_editor_is_none(live_window):
-    assert live_window.running.save_for_run(None) is None
+def test_run_target_with_no_editor_is_none(live_window):
+    assert live_window.running.run_target(None) is None
 
 
 def test_console_line_while_paused_runs_in_the_paused_program(live_window, qtbot, tmp_path):

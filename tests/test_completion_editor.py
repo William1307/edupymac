@@ -1,9 +1,11 @@
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.Qsci import QsciScintilla
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 
 from edupymac.completion import CompletionEngine
 from edupymac.completion.editor import EditorCompleter
+from edupymac.completion.popup import CURSOR_GAP
 from edupymac.editor import CodeEditor
 
 
@@ -30,6 +32,30 @@ def put(editor, text):
     editor.setText(text)
     last = editor.lines() - 1
     editor.setCursorPosition(last, len(editor.text(last)))
+
+
+def caret_global(editor):
+    """Global screen position of the caret's top-left corner."""
+    pos = editor.SendScintilla(QsciScintilla.SCI_GETCURRENTPOS)
+    x = editor.SendScintilla(QsciScintilla.SCI_POINTXFROMPOSITION, 0, pos)
+    y = editor.SendScintilla(QsciScintilla.SCI_POINTYFROMPOSITION, 0, pos)
+    return editor.viewport().mapToGlobal(QPoint(x, y))
+
+
+def test_popup_sits_right_of_cursor_and_follows_typing(setup, qtbot):
+    editor, completer = setup
+    put(editor, "import random\nrandom.ra")
+    QTest.keyClick(editor, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: completer.popup.isVisible(), timeout=10000)
+    popup = completer.popup
+    caret = caret_global(editor)
+    assert popup.x() == caret.x() + CURSOR_GAP
+    assert popup.y() == caret.y()  # top aligned with the line being typed
+    QTest.keyClicks(editor, "n")
+    qtbot.waitUntil(
+        lambda: popup.isVisible() and popup.x() == caret_global(editor).x() + CURSOR_GAP
+    )
+    assert caret_global(editor).x() > caret.x()
 
 
 def test_tab_completes_unique_prefix(setup, qtbot):
