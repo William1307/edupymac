@@ -53,13 +53,26 @@ def test_cancelled_preferences_change_nothing(window, settings):
     assert settings.theme() == "automatique"
 
 
-def test_missing_sqlite_browser_explains_how_to_install(window):
+def test_missing_sqlite_browser_is_installed_by_one_reused_dialog(window):
     with (
         mock.patch("edupymac.extras.launch_sqlite_browser", return_value=False),
-        mock.patch("edupymac.extras.show_sqlite_browser_missing") as missing,
+        mock.patch("edupymac.extras.SqliteInstallDialog") as dialog_class,
     ):
         window.commands["sqlite_browser"].trigger()
-    missing.assert_called_once_with(window)
+        window.commands["sqlite_browser"].trigger()
+    dialog_class.assert_called_once_with(window)
+    assert dialog_class.return_value.start.call_count == 2
+    window.extras.shutdown()
+    dialog_class.return_value.stop.assert_called_once_with()
+
+
+def test_installed_sqlite_browser_just_launches(window):
+    with (
+        mock.patch("edupymac.extras.launch_sqlite_browser", return_value=True),
+        mock.patch("edupymac.extras.SqliteInstallDialog") as dialog_class,
+    ):
+        window.commands["sqlite_browser"].trigger()
+    dialog_class.assert_not_called()
 
 
 def test_install_module_output_goes_to_sorties(window):
