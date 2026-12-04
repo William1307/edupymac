@@ -13,6 +13,7 @@ STUDENT_PACKAGES=(lycee numpy matplotlib scipy sympy pandas pillow)
 BRIEFCASE=(uvx --python 3.13 briefcase)
 
 rm -rf build/edupymac
+QT_QPA_PLATFORM=offscreen uv run python scripts/make_icns.py build/icon/edupymac.icns
 "${BRIEFCASE[@]}" create macOS app --no-input
 
 app=build/edupymac/macos/app/edupymac.app

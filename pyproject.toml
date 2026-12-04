@@ -51,6 +51,7 @@ author_email = "133148666+William1307@users.noreply.github.com"
 formal_name = "edupymac"
 description = "Un environnement Python simple pour le lycée, inspiré d'EduPython"
 sources = ["src/edupymac"]
+icon = "build/icon/edupymac"  # .icns made from resources/edupymac.svg by scripts/package_macos.sh
 requires = [
     "pyqt6>=6.7",
     "pyqt6-qscintilla>=2.14",
