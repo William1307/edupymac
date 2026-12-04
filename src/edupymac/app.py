@@ -5,7 +5,7 @@ import sys
 from PyQt6.QtWidgets import QApplication
 
 from edupymac import APP_NAME, ORG_NAME, __version__
-from edupymac.main_window import MainWindow
+from edupymac.main_window import AppStyle, MainWindow
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -14,6 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(__version__)
+    app.setStyle(AppStyle())
 
     window = MainWindow()
     window.show()

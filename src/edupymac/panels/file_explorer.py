@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QDir, QModelIndex, pyqtSignal
+from PyQt6.QtCore import QDir, QEvent, QModelIndex, QSize, pyqtSignal
 from PyQt6.QtGui import QFileSystemModel
 from PyQt6.QtWidgets import (
     QFileDialog,
@@ -14,6 +14,8 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from edupymac import icons
 
 _FILTERS = ["*.py", "*.pyw", "*.txt", "*.csv", "*.json", "*.db", "*.sqlite", "*.ipynb", "*.md"]
 
@@ -38,18 +40,24 @@ class FileExplorer(QWidget):
         self._tree.doubleClicked.connect(self._on_double_clicked)
 
         bar = QHBoxLayout()
-        bar.setContentsMargins(0, 0, 0, 0)
-        for text, tip, slot in (
-            ("↑", "Dossier parent", self.go_up),
-            ("⌂", "Dossier personnel", self.go_home),
-            ("…", "Choisir un dossier", self.choose_folder),
+        bar.setContentsMargins(6, 0, 6, 2)
+        bar.setSpacing(2)
+        self._buttons: dict[str, QToolButton] = {}
+        for name, tip, slot in (
+            ("up", "Dossier parent", self.go_up),
+            ("home", "Dossier personnel", self.go_home),
+            ("open", "Choisir un dossier", self.choose_folder),
         ):
             button = QToolButton()
-            button.setText(text)
+            button.setAutoRaise(True)  # flat until hovered, like a Finder toolbar
+            button.setIconSize(QSize(16, 16))
             button.setToolTip(tip)
+            button.setAccessibleName(tip)
             button.clicked.connect(slot)
+            self._buttons[name] = button
             bar.addWidget(button)
         bar.addStretch()
+        self._apply_icons()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -58,6 +66,15 @@ class FileExplorer(QWidget):
 
         self._root = Path.home()
         self.set_root(self._root)
+
+    def _apply_icons(self) -> None:
+        for name, button in self._buttons.items():
+            button.setIcon(icons.icon(name))
+
+    def changeEvent(self, event: QEvent | None) -> None:
+        super().changeEvent(event)
+        if event is not None and event.type() in icons.PALETTE_EVENTS:
+            self._apply_icons()  # follow a light/dark switch
 
     def set_root(self, path: str | Path) -> None:
         """Show ``path`` as the top of the tree."""
