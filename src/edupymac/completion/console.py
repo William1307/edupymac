@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QApplication
 
 from edupymac.completion.editor import DOT_DELAY_MS, MIN_WORD
 from edupymac.completion.engine import Completion, CompletionEngine
-from edupymac.completion.popup import CompletionPopup
+from edupymac.completion.popup import CURSOR_GAP, CompletionPopup
 from edupymac.console import CONTINUATION_PROMPT, PROMPT, ConsoleWidget
 
 _NAVIGATION_KEYS = (
@@ -223,7 +223,8 @@ class ConsoleCompleter(QObject):
         console = self._console
         assert console is not None
         rect = console.cursorRect()
-        return console.mapToGlobal(rect.bottomLeft())
+        # cursorRect is relative to the viewport, not the widget frame.
+        return console.viewport().mapToGlobal(rect.topLeft() + QPoint(CURSOR_GAP, 0))
 
     def _insert(self, completion: Completion) -> None:
         console = self._console
@@ -268,6 +269,8 @@ class ConsoleCompleter(QObject):
         # Fully typed: close, so Enter runs the line instead of "accepting" the word.
         if self.popup.count() == 1 and current is not None and current.name == prefix:
             self.popup.close()
+        if self.popup.isVisible():
+            self.popup.move(self._popup_position())
 
     def _on_typing_pause(self) -> None:
         state = self._input_state()

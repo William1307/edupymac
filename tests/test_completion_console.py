@@ -5,6 +5,7 @@ from PyQt6.QtTest import QTest
 
 from edupymac.completion import CompletionEngine
 from edupymac.completion.console import ConsoleCompleter
+from edupymac.completion.popup import CURSOR_GAP
 from edupymac.console import ConsoleWidget
 
 
@@ -43,6 +44,31 @@ def drain(qtbot, completer):
         check_params_cb=lambda request_id, _items: request_id == -1,
     ):
         completer._engine.request(-1, "", 1, 0)
+
+
+def caret_global(console):
+    """Global screen position of the caret's top-left corner."""
+    rect = console.cursorRect()
+    return console.viewport().mapToGlobal(rect.topLeft())
+
+
+def test_popup_sits_right_of_cursor_and_follows_typing(setup, qtbot):
+    console, completer = setup
+    type_text(console, "import random")
+    QTest.keyClick(console, Qt.Key.Key_Return)
+    console.show_prompt()
+    type_text(console, "ran")
+    QTest.keyClick(console, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: completer.popup.isVisible(), timeout=10000)
+    popup = completer.popup
+    caret = caret_global(console)
+    assert popup.x() == caret.x() + CURSOR_GAP
+    assert popup.y() == caret.y()  # top aligned with the line being typed
+    type_text(console, "d")
+    qtbot.waitUntil(
+        lambda: popup.isVisible() and popup.x() == caret_global(console).x() + CURSOR_GAP
+    )
+    assert caret_global(console).x() > caret.x()
 
 
 def test_tab_completes_unique_name(setup, qtbot):

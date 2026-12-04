@@ -31,6 +31,9 @@ from PyQt6.QtWidgets import (
 
 from edupymac.completion.engine import Completion
 
+# Pixels between the text cursor and the popup, so the typed text stays readable.
+CURSOR_GAP = 8
+
 # jedi's type names, as shown to students (French UI).
 TYPE_LABELS = {
     "function": "fonction",

@@ -8,7 +8,7 @@ from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QApplication
 
 from edupymac.completion.engine import Completion, CompletionEngine
-from edupymac.completion.popup import CompletionPopup
+from edupymac.completion.popup import CURSOR_GAP, CompletionPopup
 from edupymac.editor import CodeEditor
 
 DOT_DELAY_MS = 250  # also the pause after typing a word before the list pops up
@@ -174,6 +174,8 @@ class EditorCompleter(QObject):
         # Fully typed: close, so Enter makes a new line instead of "accepting" the word.
         if self.popup.count() == 1 and current is not None and current.name == prefix:
             self.popup.close()
+        if self.popup.isVisible():
+            self.popup.move(self._popup_position(editor, col, line))
 
     def _on_dot_timeout(self) -> None:
         editor = getattr(self, "_dot_editor", None)
@@ -234,7 +236,7 @@ class EditorCompleter(QObject):
             return
         self._details_ctx = (editor, editor.text(), line + 1, col)
         self._details_ids = {}
-        self.popup.show_completions(items, self._popup_position(editor, start, line))
+        self.popup.show_completions(items, self._popup_position(editor, col, line))
 
     def _on_details_requested(self, completion: Completion) -> None:
         ctx = self._details_ctx
@@ -262,11 +264,12 @@ class EditorCompleter(QObject):
 
     @staticmethod
     def _popup_position(editor: CodeEditor, col: int, line: int) -> QPoint:
+        """Global top-left for the popup: just right of the caret, top aligned with its line."""
         pos = editor.positionFromLineIndex(line, col)
         x = editor.SendScintilla(QsciScintilla.SCI_POINTXFROMPOSITION, 0, pos)
         y = editor.SendScintilla(QsciScintilla.SCI_POINTYFROMPOSITION, 0, pos)
-        height = editor.SendScintilla(QsciScintilla.SCI_TEXTHEIGHT, line)
-        return editor.mapToGlobal(QPoint(x, y + height))
+        # Scintilla coordinates are relative to the viewport, not the widget frame.
+        return editor.viewport().mapToGlobal(QPoint(x + CURSOR_GAP, y))
 
     def _insert(self, completion: Completion) -> None:
         editor = getattr(self, "_pending_editor", None)
