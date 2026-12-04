@@ -258,6 +258,14 @@ class CompletionPopup(QFrame):
         if current is not None and current.name == name:
             self._update_doc(self._list.currentRow())
 
+    def has_focus(self) -> bool:
+        """Whether the focus moved to the popup itself (so its owner must not close it)."""
+        # A WindowDoesNotAcceptFocus window that still gets focus is the focus window,
+        # but never the active window.
+        return QApplication.activeWindow() is self or (
+            self.windowHandle() is not None and QApplication.focusWindow() is self.windowHandle()
+        )
+
     def count(self) -> int:
         """Number of candidates currently listed."""
         return self._list.count()

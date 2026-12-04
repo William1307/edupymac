@@ -5,7 +5,6 @@ from __future__ import annotations
 from PyQt6.Qsci import QsciLexerPython, QsciScintilla
 from PyQt6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication
 
 from edupymac.completion.engine import Completion, CompletionEngine
 from edupymac.completion.popup import CURSOR_GAP, CompletionPopup
@@ -118,10 +117,8 @@ class EditorCompleter(QObject):
         return False
 
     def _close_if_unfocused(self, editor: QObject) -> None:
-        if editor in self._editors and not editor.hasFocus():
-            active = QApplication.activeWindow()
-            if active is not self.popup:
-                self.popup.close()
+        if editor in self._editors and not editor.hasFocus() and not self.popup.has_focus():
+            self.popup.close()
 
     @staticmethod
     def _is_plain_tab(event: QKeyEvent) -> bool:

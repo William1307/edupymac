@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication
 
 from edupymac.completion.editor import DOT_DELAY_MS, MIN_WORD
 from edupymac.completion.engine import Completion, CompletionEngine
@@ -133,9 +132,8 @@ class ConsoleCompleter(QObject):
 
     def _close_if_unfocused(self) -> None:
         console = self._console
-        if console is not None and not console.hasFocus():
-            if QApplication.activeWindow() is not self.popup:
-                self.popup.close()
+        if console is not None and not console.hasFocus() and not self.popup.has_focus():
+            self.popup.close()
 
     # ------------------------------------------------------------------ input line
 
