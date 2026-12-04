@@ -1,8 +1,9 @@
 """Wire format shared by the IDE and the runner: newline-delimited UTF-8 JSON.
 
-Commands (IDE -> runner): ``run``, ``exec``, ``input_reply``, and for the debugger
-``debug`` (path, breakpoints), ``set_breakpoints`` (path, lines), ``step`` (mode: into, over,
-out, continue), ``run_to`` (path, line), ``set_watches`` (expressions), ``debug_quit``.
+Commands (IDE -> runner): ``run`` (path, source), ``exec``, ``input_reply``, and for the
+debugger ``debug`` (path, breakpoints, source), ``set_breakpoints`` (path, lines), ``step``
+(mode: into, over, out, continue), ``run_to`` (path, line), ``set_watches`` (expressions),
+``debug_quit``.
 Events (runner -> IDE): ``ready``, ``output``, ``input_request``, ``more``,
 ``exception``, ``done``, ``variables``, and ``paused`` (file, line, frames, locals, globals,
 watches, exception). See ``docs/agents/CONTRACTS.md``.

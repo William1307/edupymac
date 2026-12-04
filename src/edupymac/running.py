@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QTimer
@@ -76,26 +75,29 @@ class RunController(QObject):
         self.client.shutdown()
 
     # ---- commands ---------------------------------------------------
-    def save_for_run(self, editor) -> Path | None:
-        """Save ``editor`` if needed (asking for a name if untitled) and return its path.
+    def run_name(self, editor) -> str:
+        """The file name a run of ``editor`` reports: its path, or ``"<module1>"`` if untitled."""
+        tabs = self.w.editor_tabs
+        path = tabs.path_of(editor)
+        return str(path) if path is not None else f"<{tabs.title_of(editor)}>"
 
-        ``None`` if there is nothing to run, the interpreter isn't ready, or the user cancelled.
+    def run_target(self, editor) -> tuple[str, str] | None:
+        """The file name and text to run for ``editor``, as EduPython does: never saved first.
+
+        ``None`` if there is nothing to run or the interpreter isn't ready.
         """
         if editor is None or not self._ready():
             return None
-        tabs = self.w.editor_tabs
-        if (editor.isModified() or tabs.path_of(editor) is None) and not tabs.save(editor):
-            return None
-        return tabs.path_of(editor)
+        return self.run_name(editor), editor.text()
 
     def run_current_file(self) -> bool:
-        """Save the current document (asking for a name if untitled) and run it."""
-        path = self.save_for_run(self.w.editor_tabs.current_editor())
-        if path is None:
+        """Run the current document's text as a script, without saving it."""
+        target = self.run_target(self.w.editor_tabs.current_editor())
+        if target is None:
             return False
         self.announce_restart()  # each run starts from a fresh namespace, as in EduPython
         self.w.docks["console"].raise_()
-        self.client.run_file(str(path))
+        self.client.run_file(*target)
         return True
 
     def run_selection(self) -> bool:
@@ -169,11 +171,21 @@ class RunController(QObject):
         self.client.send_input(text if ok else None)
 
     def open_location(self, path: str, line: int) -> None:
-        if path.startswith("<"):
-            return
-        editor = self.w.editing.open_path(path)
+        editor = self.editor_at(path)
         if editor is not None:
             editor.go_to_line(line)
+
+    def editor_at(self, path: str):
+        """Show the tab a traceback or the debugger names: a file, or an untitled ``<module1>``."""
+        if not path.startswith("<"):
+            return self.w.editing.open_path(path)
+        tabs = self.w.editor_tabs
+        for editor in tabs.editors():
+            if tabs.path_of(editor) is None and self.run_name(editor) == path:
+                tabs.setCurrentWidget(editor)
+                editor.setFocus()
+                return editor
+        return None  # "<console>", or a tab closed since
 
     # ---- output -----------------------------------------------------
     def _on_output(self, text: str, stream: str) -> None:

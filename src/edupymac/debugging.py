@@ -51,31 +51,34 @@ class DebugController(QObject):
         if self.client.state == "paused":
             self.client.resume()
             return True
-        editor = self.w.editor_tabs.current_editor()
-        path = self.running.save_for_run(editor)
-        if path is None:
+        target = self.running.run_target(self.w.editor_tabs.current_editor())
+        if target is None:
             return False
+        name, source = target
         self.running.announce_restart()
         self.w.docks["console"].raise_()
-        self.client.debug_file(str(path), self.all_breakpoints())
+        self.client.debug_file(name, self.all_breakpoints(), source)
         return True
 
     def run_to_cursor(self) -> None:
         editor = self.w.editor_tabs.current_editor()
-        path = self.w.editor_tabs.path_of(editor) if editor is not None else None
-        if path is None:
+        if editor is None:
             return
         line = editor.getCursorPosition()[0] + 1
-        self.client.run_to(os.path.realpath(path), line)
+        self.client.run_to(self.breakpoint_key(editor), line)
+
+    def breakpoint_key(self, editor: CodeEditor) -> str:
+        """How the runner names ``editor``'s file: its real path, or ``"<module1>"``."""
+        name = self.running.run_name(editor)
+        return name if name.startswith("<") else os.path.realpath(name)
 
     def all_breakpoints(self) -> dict[str, set[int]]:
-        """Breakpoints of every saved open file, keyed by real path."""
-        result = {}
-        for editor in self.w.editor_tabs.editors():
-            path = self.w.editor_tabs.path_of(editor)
-            if path is not None and editor.breakpoints():
-                result[os.path.realpath(path)] = set(editor.breakpoints())
-        return result
+        """Breakpoints of every open document, keyed by ``breakpoint_key``."""
+        return {
+            self.breakpoint_key(editor): set(editor.breakpoints())
+            for editor in self.w.editor_tabs.editors()
+            if editor.breakpoints()
+        }
 
     def _wire_editor(self, editor: CodeEditor | None) -> None:
         """Send breakpoint changes to the runner as they happen (they work mid-run)."""
@@ -85,15 +88,14 @@ class DebugController(QObject):
         editor.breakpoints_changed.connect(lambda e=editor: self._send_breakpoints(e))
 
     def _send_breakpoints(self, editor: CodeEditor) -> None:
-        path = self.w.editor_tabs.path_of(editor)
-        if path is not None and self.client.state in ("busy", "paused", "ready"):
-            self.client.set_breakpoints(os.path.realpath(path), set(editor.breakpoints()))
+        if self.client.state in ("busy", "paused", "ready"):
+            self.client.set_breakpoints(self.breakpoint_key(editor), set(editor.breakpoints()))
 
     # ---- events -----------------------------------------------------
     def _on_paused(self, event: dict) -> None:
         self.running.flush_output()
         self._clear_current_lines()
-        editor = self.w.editing.open_path(event["file"])
+        editor = self.running.editor_at(event["file"])
         if editor is not None:
             editor.set_current_line(event["line"])
         frames = event.get("frames") or []
