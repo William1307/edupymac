@@ -75,7 +75,7 @@ def test_automatique_follows_macos(monkeypatch):
 
 def test_explorers_start_folded_in_the_left_strip(window):
     window.show()
-    for name in ("files", "outline"):
+    for name in ("files", "projects", "outline"):
         assert window.docks[name].isHidden(), name
     assert window.side_strip.isVisible()
     window.slide_out("files")
@@ -95,6 +95,7 @@ def test_the_pin_folds_a_panel_and_pins_it_back(window):
     window.toggle_autohide("console")  # pinned back: stays open
     assert console.isVisible()
     window.toggle_autohide("files")
+    window.toggle_autohide("projects")
     window.toggle_autohide("outline")
     assert not window.side_strip.isVisible()  # nothing left to fold
 

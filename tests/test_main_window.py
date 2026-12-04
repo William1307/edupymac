@@ -20,6 +20,7 @@ def test_menu_bar_matches_edupython(window):
         "Edition",
         "Rechercher",
         "Affichage",
+        "Projet",
         "Exécuter",
         "Outils",
         "Aide",
@@ -71,7 +72,7 @@ def test_default_layout_matches_edupython(window):
     d = window.docks
     area = window.dockWidgetArea
     # The explorers live on the left, folded into the side strip.
-    for name in ("files", "outline"):
+    for name in ("files", "projects", "outline"):
         assert area(d[name]) == Qt.DockWidgetArea.LeftDockWidgetArea, name
         assert d[name].isHidden(), name
     # Every other panel is a tab of the bottom row, Console Python in front.
@@ -102,6 +103,11 @@ def test_toolbar_has_search_box(window):
 ALWAYS_ENABLED = {
     "new",
     "new_module",
+    "new_project",
+    "open_project",
+    "save_project",
+    "save_project_as",
+    "project_explorer",
     "open",
     "undo",
     "redo",

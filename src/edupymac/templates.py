@@ -8,7 +8,7 @@ TEMPLATE_NAMES: tuple[str, ...] = ("Lycée", "Python", "Tortue")
 
 _BODIES: dict[str, str] = {
     "Lycée": "from lycee import *\n\n",
-    "Python": "\n\n",
+    "Python": "\n",
     "Tortue": "from turtle import *\n\n\n\ndone()  # garde la fenêtre de la tortue ouverte\n",
 }
 

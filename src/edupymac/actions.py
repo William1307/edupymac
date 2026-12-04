@@ -173,7 +173,30 @@ MENUS: tuple[MenuSpec, ...] = (
             ),
         ),
     ),
-    # EduPython's Projet menu (inherited from PyScripter) comes back in a later change.
+    # EduPython's Projet menu (PyScripter's, with its French wording).
+    MenuSpec(
+        "project",
+        "&Projet",
+        (
+            ActionSpec("new_project", "&Nouveau projet", tip="Démarrer un nouveau projet"),
+            ActionSpec("open_project", "&Ouvrir un projet...", tip="Ouvrir un projet"),
+            SubMenuSpec("recent_projects", "&Projets Récents"),
+            SEPARATOR,
+            ActionSpec("save_project", "&Sauvegarder le projet", tip="Sauvegarder le projet"),
+            ActionSpec(
+                "save_project_as",
+                "Sauvegarder le projet &sous...",
+                tip="Sauvegarder le projet sous un nom différent",
+            ),
+            SEPARATOR,
+            ActionSpec(
+                "project_explorer",
+                "&Explorateur de projets",
+                ("Ctrl+Alt+P",),
+                tip="Activer la fenêtre de l'Explorateur de Projets",
+            ),
+        ),
+    ),
     # EduPython shortcuts (Windows Ctrl = Cmd here): Ctrl+F9 run, Ctrl+F7 run selection,
     # Ctrl+F2 stop. Mac-style alternates (Cmd+R, Cmd+.) come second. Debug keys are
     # PyScripter defaults, still to confirm against EduPython.

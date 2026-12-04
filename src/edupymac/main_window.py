@@ -53,6 +53,7 @@ from edupymac.console import ConsoleWidget
 from edupymac.debugview import CallStackPanel, WatchesPanel
 from edupymac.editor import EditorTabs
 from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
+from edupymac.projects import ProjectExplorer
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
 from edupymac.tools import OutputPanel
 
@@ -75,6 +76,7 @@ class DockSpec:
 
 DOCKS: tuple[DockSpec, ...] = (
     DockSpec("files", "Explorateur de fichiers", "FileExplorer", autohide=True),
+    DockSpec("projects", "Explorateur de projets", "ProjectExplorer", autohide=True),
     DockSpec("outline", "Explorateur de code", "CodeExplorer", autohide=True),
     # The bottom row, in EduPython's tab order.
     DockSpec("callstack", "Pile d'appels", "CallStack"),
@@ -263,6 +265,7 @@ class MainWindow(QMainWindow):
         from edupymac.debugging import DebugController
         from edupymac.editing import EditingController
         from edupymac.extras import ExtrasController
+        from edupymac.projecting import ProjectController
         from edupymac.running import RunController
 
         # jedi completion: one engine (worker thread) shared by the editors and the console.
@@ -275,6 +278,7 @@ class MainWindow(QMainWindow):
         self.running = RunController(self)
         self.extras = ExtrasController(self)
         self.debugging = DebugController(self)
+        self.projects = ProjectController(self)
         self.running.client.variables_changed.connect(self.console_completer.set_namespace)
         self._mark_unimplemented_actions()
 
@@ -394,6 +398,9 @@ class MainWindow(QMainWindow):
         if name == "files":
             self.file_explorer = FileExplorer()
             return self.file_explorer
+        if name == "projects":
+            self.project_explorer = ProjectExplorer()
+            return self.project_explorer
         if name == "outline":
             self.outline = OutlinePanel()
             return self.outline
@@ -421,6 +428,7 @@ class MainWindow(QMainWindow):
 
         # Left: the explorers, folded into the side strip (see _build_side_strip).
         self.addDockWidget(Area.LeftDockWidgetArea, d["files"])
+        self.tabifyDockWidget(d["files"], d["projects"])
         self.tabifyDockWidget(d["files"], d["outline"])
 
         # Bottom row, full width, every panel a tab; Console Python in front.
@@ -449,7 +457,7 @@ class MainWindow(QMainWindow):
             )
             self._side_buttons[spec.name] = button
             button.setProperty("strip_action", self.side_strip.addWidget(button))
-        self._current_side = "outline"
+        self._current_side = "projects"  # EduPython shows its title in the strip
         for spec in DOCKS:
             if spec.autohide:
                 self._autohidden.add(spec.name)
@@ -722,7 +730,7 @@ class MainWindow(QMainWindow):
         """Affichage → Mise en page → Par défaut."""
         self.restoreState(self._default_state, STATE_VERSION)
         self._autohidden = {spec.name for spec in DOCKS if spec.autohide}
-        self._current_side = "outline"
+        self._current_side = "projects"  # EduPython shows its title in the strip
         for name in self._autohidden:
             self.docks[name].hide()
         self._sync_side_strip()
@@ -756,7 +764,8 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event: QCloseEvent | None) -> None:
-        if not self.editor_tabs.close_all():  # the user cancelled an unsaved document
+        # Cancelled while asked to save the project or a document: stay open.
+        if not self.projects.confirm_close() or not self.editor_tabs.close_all():
             if event is not None:
                 event.ignore()
             return
