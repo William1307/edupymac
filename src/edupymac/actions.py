@@ -6,6 +6,9 @@ behaviour with ``window.commands["run"].triggered.connect(...)``.
 Shortcut notes (Qt on macOS): ``Ctrl`` means the Cmd key, ``Meta`` means Control.
 The first shortcut is EduPython's own (its Windows Ctrl becomes Cmd). A Mac-style
 alternate follows where one exists. docs/reference.md records what is confirmed.
+
+Tooltips (``tip``) are EduPython's: the short hints of PyScripter's French translation,
+which the EduPython team wrote.
 """
 
 from dataclasses import dataclass, field
@@ -22,7 +25,8 @@ class ActionSpec:
     text: str
     shortcuts: tuple[Shortcut, ...] = ()
     role: QAction.MenuRole = QAction.MenuRole.NoRole
-    tip: str = ""
+    tip: str = ""  # tooltip, EduPython's wording (PyScripter's French hints)
+    checkable: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,18 +54,18 @@ MENUS: tuple[MenuSpec, ...] = (
         "&Fichier",
         (
             # EduPython: "Nouveau Fichier..." asks for a template (Lycée / Python / Tortue).
-            ActionSpec("new", "&Nouveau fichier…", (SK.New,)),
-            ActionSpec("open", "&Ouvrir…", (SK.Open,)),
+            ActionSpec("new", "&Nouveau fichier…", (SK.New,), tip="Nouveau fichier"),
+            ActionSpec("open", "&Ouvrir…", (SK.Open,), tip="Ouvrir"),
             SubMenuSpec("recent", "Fichiers &récents"),
             SEPARATOR,
-            ActionSpec("save", "&Enregistrer", (SK.Save,)),
+            ActionSpec("save", "&Enregistrer", (SK.Save,), tip="Sauvegarder"),
             ActionSpec("save_as", "Enregistrer &sous…", (SK.SaveAs,)),
-            ActionSpec("save_all", "&Tout enregistrer", ("Ctrl+Alt+S",)),
+            ActionSpec("save_all", "&Tout enregistrer", ("Ctrl+Alt+S",), tip="Tout Sauvegarder"),
             SEPARATOR,
             ActionSpec("close", "&Fermer", (SK.Close,)),
             ActionSpec("close_all", "Tout fer&mer", ("Ctrl+Shift+W",)),
             SEPARATOR,
-            ActionSpec("print", "&Imprimer…", (SK.Print,)),
+            ActionSpec("print", "&Imprimer…", (SK.Print,), tip="Imprimer"),
             SEPARATOR,
             ActionSpec("quit", "&Quitter", (SK.Quit,), R.QuitRole),
         ),
@@ -70,30 +74,54 @@ MENUS: tuple[MenuSpec, ...] = (
         "edit",
         "&Edition",  # spelled without accent, as in EduPython
         (
-            ActionSpec("undo", "&Annuler", (SK.Undo,)),
-            ActionSpec("redo", "&Rétablir", (SK.Redo,)),
+            ActionSpec("undo", "&Annuler", (SK.Undo,), tip="Annuler"),
+            ActionSpec("redo", "&Rétablir", (SK.Redo,), tip="Rétablir"),
             SEPARATOR,
-            ActionSpec("cut", "Co&uper", (SK.Cut,)),
-            ActionSpec("copy", "&Copier", (SK.Copy,)),
-            ActionSpec("paste", "C&oller", (SK.Paste,)),
+            ActionSpec("cut", "Co&uper", (SK.Cut,), tip="Couper"),
+            ActionSpec("copy", "&Copier", (SK.Copy,), tip="Copier"),
+            ActionSpec("paste", "C&oller", (SK.Paste,), tip="Coller"),
             ActionSpec("select_all", "&Tout sélectionner", (SK.SelectAll,)),
             SEPARATOR,
-            ActionSpec("toggle_comment", "Commenter / décommenter", ("Ctrl+/",)),
+            ActionSpec(
+                "toggle_comment",
+                "Commenter / décommenter",
+                ("Ctrl+/",),
+                tip="Commenter/Décommenter un bloc de code",
+            ),
             # Tab / Shift+Tab also indent a selection inside the editor (phase 2).
-            ActionSpec("indent", "&Indenter", ("Ctrl+]",)),
-            ActionSpec("dedent", "&Désindenter", ("Ctrl+[",)),
+            ActionSpec("indent", "&Indenter", ("Ctrl+]",), tip="Indenter un bloc"),
+            ActionSpec("dedent", "&Désindenter", ("Ctrl+[",), tip="Désindenter"),
         ),
     ),
     MenuSpec(
         "search",
         "&Rechercher",
         (
-            ActionSpec("find", "&Rechercher…", (SK.Find,)),
-            ActionSpec("find_next", "Rechercher le &suivant", (SK.FindNext,)),
+            ActionSpec("find", "&Rechercher…", (SK.Find,), tip="Rechercher"),
+            ActionSpec(
+                "find_next", "Rechercher le &suivant", (SK.FindNext,), tip="Rechercher le Suivant"
+            ),
             ActionSpec("find_previous", "Rechercher le &précédent", (SK.FindPrevious,)),
-            ActionSpec("replace", "R&emplacer…", ("Ctrl+Alt+F",)),
+            ActionSpec("replace", "R&emplacer…", ("Ctrl+Alt+F",), tip="Remplacer"),
+            ActionSpec(
+                "find_in_files",
+                "Rechercher dans les f&ichiers…",
+                ("Ctrl+Shift+F",),
+                tip="Rechercher dans les fichiers",
+            ),
+            ActionSpec(
+                "find_results",
+                "Résultats de la recherc&he",
+                tip="Activer la fenêtre Chercher dans la Liste de Fichiers",
+            ),
             SEPARATOR,
             ActionSpec("goto_line", "&Aller à la ligne…", ("Ctrl+L",)),
+            ActionSpec(
+                "browse_back", "Parcourir en &arrière", ("Alt+Left",), tip="Parcourir en arrière"
+            ),
+            ActionSpec(
+                "browse_forward", "Parcourir en a&vant", ("Alt+Right",), tip="Parcourir en avant"
+            ),
         ),
     ),
     # MainWindow adds the panel toggles at the top of this menu, from its docks.
@@ -101,11 +129,35 @@ MENUS: tuple[MenuSpec, ...] = (
         "view",
         "&Affichage",
         (
-            ActionSpec("zoom_in", "&Agrandir le texte", (SK.ZoomIn, "Ctrl+=")),
-            ActionSpec("zoom_out", "&Réduire le texte", (SK.ZoomOut,)),
+            ActionSpec(
+                "zoom_in",
+                "&Agrandir le texte",
+                (SK.ZoomIn, "Ctrl+="),
+                tip="Augmenter la taille de police de l'éditeur",
+            ),
+            ActionSpec(
+                "zoom_out",
+                "&Réduire le texte",
+                (SK.ZoomOut,),
+                tip="Diminuer la taille de police de l'éditeur",
+            ),
             ActionSpec("zoom_reset", "&Taille normale", ("Ctrl+0",)),
             SEPARATOR,
-            ActionSpec("styles", "&Styles…"),
+            ActionSpec(
+                "line_numbers",
+                "Numéros de lig&ne",
+                tip="Afficher/Cacher les numéros de ligne",
+                checkable=True,
+            ),
+            ActionSpec("word_wrap", "Cés&ure", tip="Césure", checkable=True),
+            ActionSpec(
+                "special_chars",
+                "Cara&ctères spéciaux",
+                tip="Afficher/Cacher les caractères spéciaux",
+                checkable=True,
+            ),
+            SEPARATOR,
+            ActionSpec("styles", "&Styles…", tip="Choisit un style"),
             SubMenuSpec(
                 "layout",
                 "&Mise en page",
@@ -117,8 +169,7 @@ MENUS: tuple[MenuSpec, ...] = (
             ),
         ),
     ),
-    # EduPython's Projet menu (inherited from PyScripter) is left out: lycée students don't
-    # use projects, and its items are unknown (docs/reference.md).
+    # EduPython's Projet menu (inherited from PyScripter) comes back in a later change.
     # EduPython shortcuts (Windows Ctrl = Cmd here): Ctrl+F9 run, Ctrl+F7 run selection,
     # Ctrl+F2 stop. Mac-style alternates (Cmd+R, Cmd+.) come second. Debug keys are
     # PyScripter defaults, still to confirm against EduPython.
@@ -126,24 +177,52 @@ MENUS: tuple[MenuSpec, ...] = (
         "run",
         "E&xécuter",
         (
-            ActionSpec("run", "&Exécuter", ("Ctrl+F9", "Ctrl+R"), tip="Exécuter le script courant"),
+            ActionSpec("run", "&Exécuter", ("Ctrl+F9", "Ctrl+R"), tip="Exécuter"),
             ActionSpec(
                 "run_selection",
                 "Exécuter la &sélection",
                 ("Ctrl+F7", "Ctrl+Shift+Return"),
-                tip="Exécuter la sélection de l'éditeur dans la console",
+                tip="Exécuter la sélection de l'éditeur",
             ),
-            ActionSpec("stop", "&Arrêter", ("Ctrl+F2", "Ctrl+.")),
+            ActionSpec("stop", "&Arrêter", ("Ctrl+F2", "Ctrl+."), tip="Arrêter"),
             ActionSpec("restart", "&Réinitialiser l'interpréteur", ("Ctrl+Shift+R",)),
+            ActionSpec("python_versions", "&Versions du Python", tip="Versions du Python"),
             SEPARATOR,
-            ActionSpec("debug", "&Déboguer", ("F9",)),
-            ActionSpec("step_into", "Pas à pas &détaillé", ("F7",)),
-            ActionSpec("step_over", "Pas à pas &principal", ("F8",)),
-            ActionSpec("step_out", "Sortir de la &fonction", ("Shift+F8",)),
-            ActionSpec("run_to_cursor", "Exécuter jusqu'au &curseur", ("F4",)),
+            ActionSpec("debug", "&Déboguer", ("F9",), tip="Déboguer"),
+            ActionSpec(
+                "run_to_cursor",
+                "Exécuter jusqu'au &curseur",
+                ("F4",),
+                tip="Exécuter jusqu'au curseur",
+            ),
+            ActionSpec(
+                "step_into", "Pas à pas &détaillé", ("F7",), tip="Avancer dans la sous-routine"
+            ),
+            ActionSpec(
+                "step_over",
+                "Pas à pas &principal",
+                ("F8",),
+                tip="Avancer au prochain appel de fonction",
+            ),
+            ActionSpec(
+                "step_out",
+                "Sortir de la &fonction",
+                ("Shift+F8",),
+                tip="Avancer pour sortir de la sous-routine",
+            ),
+            ActionSpec("pause", "&Pause", tip="Mettre en pause le programme en cours d'exécution"),
             SEPARATOR,
-            ActionSpec("toggle_breakpoint", "&Basculer le point d'arrêt", ("F5",)),
-            ActionSpec("clear_breakpoints", "&Effacer tous les points d'arrêt"),
+            ActionSpec(
+                "toggle_breakpoint",
+                "&Basculer le point d'arrêt",
+                ("F5",),
+                tip="Activer/Désactiver le point d'arrêt",
+            ),
+            ActionSpec(
+                "clear_breakpoints",
+                "&Effacer tous les points d'arrêt",
+                tip="Effacer tous les points d'arrêt",
+            ),
         ),
     ),
     MenuSpec(
@@ -151,7 +230,7 @@ MENUS: tuple[MenuSpec, ...] = (
         "&Outils",
         (
             ActionSpec("sqlite_browser", "&SQLite Database Browser", ("Ctrl+B",)),
-            ActionSpec("jupyter", "&Jupyter…"),
+            ActionSpec("jupyter", "&Jupyter…", tip="Jupyter"),
             ActionSpec("install_module", "&Installation d'un nouveau module…"),
             SEPARATOR,
             ActionSpec("preferences", "&Options…", (SK.Preferences,), R.PreferencesRole),
@@ -162,11 +241,11 @@ MENUS: tuple[MenuSpec, ...] = (
         "help",
         "Ai&de",
         (
-            ActionSpec("help_lycee", "Aide du module &lycee"),
+            ActionSpec("help_lycee", "Aide du module &lycee", tip="Aide"),
             ActionSpec("help_python", "Documentation &Python"),
             SubMenuSpec("examples", "&Exemples"),
             SEPARATOR,
-            ActionSpec("about", "À &propos d'edupymac", role=R.AboutRole),
+            ActionSpec("about", "À &propos d'edupymac", role=R.AboutRole, tip="À propos de"),
         ),
     ),
 )

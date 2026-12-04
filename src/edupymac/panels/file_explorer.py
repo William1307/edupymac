@@ -43,10 +43,11 @@ class FileExplorer(QWidget):
         bar.setContentsMargins(6, 0, 6, 2)
         bar.setSpacing(2)
         self._buttons: dict[str, QToolButton] = {}
+        # Names are icon files in resources/icons.
         for name, tip, slot in (
-            ("up", "Dossier parent", self.go_up),
-            ("home", "Dossier personnel", self.go_home),
-            ("open", "Choisir un dossier", self.choose_folder),
+            ("Up", "Dossier parent", self.go_up),
+            ("Folders", "Dossier personnel", self.go_home),
+            ("FileOpen", "Choisir un dossier", self.choose_folder),
         ):
             button = QToolButton()
             button.setAutoRaise(True)  # flat until hovered, like a Finder toolbar

@@ -11,7 +11,6 @@ from PyQt6.QtGui import (
     QKeyEvent,
     QKeySequence,
     QMouseEvent,
-    QPalette,
     QTextCharFormat,
     QTextCursor,
     QWheelEvent,
@@ -23,8 +22,7 @@ CONTINUATION_PROMPT = "... "
 
 _LOCATION_RE = re.compile(r'File "([^"]+)", line (\d+)')
 
-_BACKGROUND = QColor("#1e1e1e")
-_STDOUT = QColor("#d4d4d4")
+# Normal output uses the palette's text colour, so the console follows light/dark mode.
 _STDERR = QColor("#ff6b6b")
 _INFO = QColor("#808080")
 
@@ -34,9 +32,10 @@ def _qlen(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def _format(color: QColor) -> QTextCharFormat:
+def _format(color: QColor | None) -> QTextCharFormat:
     fmt = QTextCharFormat()
-    fmt.setForeground(color)
+    if color is not None:
+        fmt.setForeground(color)
     return fmt
 
 
@@ -50,7 +49,7 @@ class ConsoleWidget(QPlainTextEdit):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._formats = {
-            "stdout": _format(_STDOUT),
+            "stdout": _format(None),
             "stderr": _format(_STDERR),
             "info": _format(_INFO),
         }
@@ -66,10 +65,6 @@ class ConsoleWidget(QPlainTextEdit):
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
         font.setPointSize(13)
         self.setFont(font)
-        palette = self.palette()
-        palette.setColor(QPalette.ColorRole.Base, _BACKGROUND)
-        palette.setColor(QPalette.ColorRole.Text, _STDOUT)
-        self.setPalette(palette)
         self.setUndoRedoEnabled(False)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.viewport().setAcceptDrops(False)

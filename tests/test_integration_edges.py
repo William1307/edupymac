@@ -184,7 +184,7 @@ def test_preferences_at_the_bounds_are_applied(window, settings):
     window.extras.apply_preferences(Preferences(font_size=MAX_FONT_SIZE, theme="clair", author=""))
     assert settings.font_size() == MAX_FONT_SIZE
     window.extras.apply_preferences(Preferences(font_size=MIN_FONT_SIZE))
-    assert settings.font_size() == MIN_FONT_SIZE and settings.theme() == "sombre"
+    assert settings.font_size() == MIN_FONT_SIZE and settings.theme() == "automatique"
 
 
 def test_preferences_accepted_with_styles_apply(window, settings):
@@ -232,16 +232,16 @@ def test_extras_shutdown_twice_is_harmless(window):
 # --- Settings ----------------------------------------------------------------------------
 
 
-def test_corrupt_theme_in_the_settings_file_falls_back_to_sombre(tmp_path):
+def test_corrupt_theme_in_the_settings_file_falls_back_to_automatique(tmp_path):
     store = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
     store.setValue("editor/theme", "violet")
-    assert Settings(store).theme() == "sombre"
+    assert Settings(store).theme() == "automatique"
 
 
 def test_setting_the_same_theme_emits_nothing(settings, qtbot):
     changes = []
     settings.theme_changed.connect(changes.append)
-    settings.set_theme("sombre")
+    settings.set_theme("automatique")  # the default already
     settings.set_theme("clair")
     settings.set_theme("clair")
     assert changes == ["clair"]

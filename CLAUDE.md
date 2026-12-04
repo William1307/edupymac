@@ -1,8 +1,10 @@
 # edupymac: agent instructions
 
 edupymac is a macOS rewrite of **EduPython**, the Windows-only French lycée Python IDE
-(PyScripter + Python + preinstalled libraries). Goal: same layout and behaviour, with a
-Mac feel. Stack: Python 3.13, PyQt6, PyQt6-QScintilla, uv. GPL-3.0-or-later.
+(PyScripter + Python + preinstalled libraries). Goal: indistinguishable from EduPython
+(same layout, look, icons and behaviour). Only the menus (in the Mac menu bar) and the
+window frame are macOS's. Stack: Python 3.13, PyQt6, PyQt6-QScintilla, uv.
+GPL-3.0-or-later.
 
 - `docs/reference.md`: what EduPython does. It is the spec for behaviour and wording.
 - `docs/agents/WORKFLOW.md`: how the leader and worker agents cooperate. **Read it.**

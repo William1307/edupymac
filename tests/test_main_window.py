@@ -4,7 +4,7 @@ from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtGui import QAction, QKeySequence
 
 from edupymac.actions import MENUS, iter_actions
-from edupymac.main_window import DOCKS, MainWindow
+from edupymac.main_window import DOCKS, PENDING, MainWindow
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
 
 
@@ -69,23 +69,24 @@ def test_default_layout_matches_edupython(window):
     window.show()
     d = window.docks
     area = window.dockWidgetArea
-    assert area(d["files"]) == Qt.DockWidgetArea.LeftDockWidgetArea
-    assert area(d["outline"]) == Qt.DockWidgetArea.LeftDockWidgetArea
-    assert set(window.tabifiedDockWidgets(d["outline"])) == {d["messages"]}
-    # Console Python, Variables and Sorties share the bottom row as tabs.
-    for name in ("console", "variables", "output"):
+    # The explorers live on the left, folded into the side strip.
+    for name in ("files", "outline"):
+        assert area(d[name]) == Qt.DockWidgetArea.LeftDockWidgetArea, name
+        assert d[name].isHidden(), name
+    # Every other panel is a tab of the bottom row, Console Python in front.
+    bottom = ("callstack", "variables", "watches", "breakpoints", "output", "messages")
+    for name in (*bottom, "console"):
         assert area(d[name]) == Qt.DockWidgetArea.BottomDockWidgetArea, name
-    assert {d["variables"], d["output"]} <= set(window.tabifiedDockWidgets(d["console"]))
+        assert not d[name].isFloating(), name
+    assert set(window.tabifiedDockWidgets(d["console"])) == {d[name] for name in bottom}
     assert window.corner(Qt.Corner.BottomLeftCorner) == Qt.DockWidgetArea.BottomDockWidgetArea
-    # Surveillances floats and starts hidden; so does the call stack.
-    assert d["watches"].isFloating()
-    assert d["watches"].isHidden()
-    assert d["callstack"].isHidden()
-    assert not d["console"].isHidden()
+    assert d["console"].isVisible()
 
 
 def test_status_bar(window):
-    assert window.status_position.text() == "1: 1"
+    assert window.status_position.text() == "1:1"
+    assert window.status_engine_mode.text() == "Distant"
+    assert window.status_python.text().startswith("Python 3.")
     assert window.status_mode.text() == "Insérer"
     assert window.status_engine.property("state") == "inactive"
     window.set_engine_state("busy")
@@ -121,6 +122,10 @@ ALWAYS_ENABLED = {
     "preferences",
     "styles",
     "reset_all",
+    "line_numbers",
+    "word_wrap",
+    "special_chars",
+    "python_versions",
 }
 
 
@@ -129,9 +134,9 @@ def test_enabled_actions_without_a_document(window):
     assert enabled == ALWAYS_ENABLED
 
 
-def test_every_action_is_implemented(window):
-    missing = [k for k, a in window.commands.items() if not a.property("implemented")]
-    assert missing == []
+def test_every_action_is_implemented_except_the_pending_buttons(window):
+    missing = {k for k, a in window.commands.items() if not a.property("implemented")}
+    assert missing == PENDING
 
 
 def test_zoom_changes_and_persists_font_size(window, settings):
@@ -148,20 +153,35 @@ def test_layout_is_saved_and_restored(qtbot, tmp_path):
     first = MainWindow(Settings(QSettings(path, QSettings.Format.IniFormat)))
     qtbot.addWidget(first)
     first.show()
-    first.docks["files"].hide()
-    first.docks["watches"].show()
+    first.docks["console"].hide()
+    first.docks["watches"].setFloating(True)
     first.close()
 
     second = MainWindow(Settings(QSettings(path, QSettings.Format.IniFormat)))
     qtbot.addWidget(second)
     second.show()
-    assert second.docks["files"].isHidden()
-    assert not second.docks["watches"].isHidden()
+    assert second.docks["console"].isHidden()
+    assert second.docks["watches"].isFloating()
 
     second.commands["reset_layout"].trigger()
-    assert not second.docks["files"].isHidden()
-    assert second.docks["watches"].isHidden()
-    assert second.docks["watches"].isFloating()
+    assert not second.docks["console"].isHidden()
+    assert not second.docks["watches"].isFloating()
+    assert second.docks["files"].isHidden()  # folded back into the strip
+
+
+def test_a_layout_saved_by_an_older_version_is_ignored(qtbot, tmp_path):
+    path = str(tmp_path / "old.ini")
+    store = QSettings(path, QSettings.Format.IniFormat)
+    old = MainWindow(Settings(store))
+    qtbot.addWidget(old)
+    old.docks["console"].hide()
+    store.setValue("window/state", old.saveState(1))  # the previous layout version
+    store.sync()
+
+    fresh = MainWindow(Settings(QSettings(path, QSettings.Format.IniFormat)))
+    qtbot.addWidget(fresh)
+    fresh.show()
+    assert not fresh.docks["console"].isHidden()
 
 
 def test_recent_files_menu(window, settings):
@@ -187,8 +207,9 @@ def test_reset_all_restores_preferences_and_layout_after_confirming(window, sett
     assert asked[0][-1] == QMessageBox.StandardButton.No  # No is the default button
     assert settings.font_size() == DEFAULT_FONT_SIZE
     assert window.docks["console"].widget().font().pointSize() == DEFAULT_FONT_SIZE
-    assert settings.theme() == "sombre"
-    assert window.saveState() == window._default_state
+    assert settings.theme() == "automatique"
+    assert not window.docks["watches"].isFloating()
+    assert window.docks["files"].isHidden() and not window.docks["console"].isHidden()
 
 
 def test_reset_all_does_nothing_when_refused(window, settings, monkeypatch):

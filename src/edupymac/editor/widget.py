@@ -12,17 +12,18 @@ _BREAKPOINT_MARKER, _CURRENT_LINE_MARKER = 0, 1
 
 _S = QsciLexerPython
 _THEMES: dict[str, dict] = {
+    # EduPython's dark style: slate gutter, near-black paper, orange comments.
     "sombre": {
-        "paper": "#1e1f22",
+        "paper": "#1f1f26",
         "text": "#d4d4d4",
-        "caret_line": "#2a2d32",
-        "margin_paper": "#252629",
-        "margin_text": "#7a7e85",
+        "caret_line": "#272730",
+        "margin_paper": "#3a474e",
+        "margin_text": "#9aa5ab",
         "selection": "#264f78",
-        "edge": "#3c3f44",
+        "edge": "#4a4a55",
         "styles": {
-            _S.Comment: "#6a9955",
-            _S.CommentBlock: "#6a9955",
+            _S.Comment: "#c38e30",
+            _S.CommentBlock: "#c38e30",
             _S.Number: "#b5cea8",
             _S.DoubleQuotedString: "#ce9178",
             _S.SingleQuotedString: "#ce9178",
@@ -74,6 +75,7 @@ class CodeEditor(QsciScintilla):
         super().__init__(parent)
         self._theme = "sombre"
         self._font_size = 14
+        self._line_numbers = True
         self.setUtf8(True)
         self.setEolMode(QsciScintilla.EolMode.EolUnix)
 
@@ -111,7 +113,10 @@ class CodeEditor(QsciScintilla):
         self.setBraceMatching(QsciScintilla.BraceMatch.SloppyBraceMatch)
         self.setCaretLineVisible(True)
         self.setEdgeMode(QsciScintilla.EdgeMode.EdgeLine)
-        self.setEdgeColumn(100)
+        self.setEdgeColumn(80)  # EduPython's right edge
+        # A horizontal scrollbar only once a line is too long, as in EduPython.
+        self.SendScintilla(QsciScintilla.SCI_SETSCROLLWIDTH, 1)
+        self.SendScintilla(QsciScintilla.SCI_SETSCROLLWIDTHTRACKING, 1)
 
         self.marginClicked.connect(self._on_margin_clicked)
         self.cursorPositionChanged.connect(
@@ -130,7 +135,21 @@ class CodeEditor(QsciScintilla):
         self.setFont(font)
         self._lexer.setFont(font)
         self.setMarginsFont(font)
-        self.setMarginWidth(_LINES_MARGIN, "00000")
+        self.setMarginWidth(_LINES_MARGIN, "00000" if self._line_numbers else 0)
+
+    def set_view_options(self, *, line_numbers: bool, word_wrap: bool, special_chars: bool) -> None:
+        """Affichage options: line numbers, word wrap, visible spaces and line ends."""
+        self._line_numbers = line_numbers
+        self.setMarginWidth(_LINES_MARGIN, "00000" if line_numbers else 0)
+        self.setWrapMode(
+            QsciScintilla.WrapMode.WrapWord if word_wrap else QsciScintilla.WrapMode.WrapNone
+        )
+        self.setWhitespaceVisibility(
+            QsciScintilla.WhitespaceVisibility.WsVisible
+            if special_chars
+            else QsciScintilla.WhitespaceVisibility.WsInvisible
+        )
+        self.setEolVisibility(special_chars)
 
     def set_theme(self, name: str) -> None:
         """Switch between the ``"sombre"`` and ``"clair"`` themes."""

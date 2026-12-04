@@ -26,14 +26,15 @@ def test_round_trip(qtbot):
 def test_edited_values(qtbot):
     dlg = make(qtbot)
     dlg._font_size.setValue(18)
-    dlg._theme.setCurrentIndex(1)
+    dlg._theme.setCurrentIndex(2)
     dlg._author.setText("Paul")
     assert dlg.preferences() == Preferences(font_size=18, theme="clair", author="Paul")
 
 
 def test_theme_choice_labels(qtbot):
     dlg = make(qtbot)
-    assert [dlg._theme.itemText(i) for i in range(dlg._theme.count())] == ["Sombre", "Clair"]
+    labels = [dlg._theme.itemText(i) for i in range(dlg._theme.count())]
+    assert labels == ["Automatique", "Sombre", "Clair"]
 
 
 def test_cancel_keeps_input_object(qtbot):

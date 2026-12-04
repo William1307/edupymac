@@ -50,7 +50,7 @@ def test_cancelled_preferences_change_nothing(window, settings):
         "edupymac.extras.PreferencesDialog.exec", return_value=QDialog.DialogCode.Rejected
     ):
         assert not window.extras.open_preferences()
-    assert settings.theme() == "sombre"
+    assert settings.theme() == "automatique"
 
 
 def test_missing_sqlite_browser_explains_how_to_install(window):
