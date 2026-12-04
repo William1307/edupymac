@@ -56,7 +56,8 @@ Items known from the docs:
 | Outils | Outils → Réinitialiser (reset everything) | |
 | Toolbar | Double green/red arrow: reset the layout at next start | |
 
-The Projet menu is inherited from PyScripter; its items are ❓.
+The Projet menu is inherited from PyScripter; its items are ❓. edupymac leaves it out:
+lycée students don't use projects.
 
 ## Editor behaviour ✅
 - New file templates begin with `# Créé par <utilisateur>, le <jj/mm/aaaa> avec EduPython`,

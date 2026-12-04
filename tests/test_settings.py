@@ -49,3 +49,24 @@ def test_author_is_stripped(settings):
     assert settings.author() == ""
     settings.set_author("  Ada  ")
     assert settings.author() == "Ada"
+
+
+def test_reset_forgets_everything_and_tells_the_ui(qtbot, settings):
+    settings.set_font_size(20)
+    settings.set_theme("clair")
+    settings.set_author("Ada")
+    settings.add_recent_file("/tmp/a.py")
+    with (
+        qtbot.waitSignal(settings.font_size_changed) as font,
+        qtbot.waitSignal(settings.theme_changed) as theme,
+        qtbot.waitSignal(settings.recent_files_changed),
+    ):
+        settings.reset()
+    assert font.args == [DEFAULT_FONT_SIZE]
+    assert theme.args == ["sombre"]
+    assert (settings.font_size(), settings.theme(), settings.author()) == (
+        DEFAULT_FONT_SIZE,
+        "sombre",
+        "",
+    )
+    assert settings.recent_files() == []

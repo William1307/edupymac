@@ -394,6 +394,7 @@ class MainWindow(QMainWindow):
             "zoom_out": lambda: self.settings.set_font_size(self.settings.font_size() - 1),
             "zoom_reset": lambda: self.settings.set_font_size(DEFAULT_FONT_SIZE),
             "reset_layout": self.reset_layout,
+            "reset_all": self.reset_all,
             "help_python": lambda: QDesktopServices.openUrl(QUrl(PYTHON_DOCS_URL)),
             "about": self.show_about,
         }
@@ -472,6 +473,22 @@ class MainWindow(QMainWindow):
     def reset_layout(self) -> None:
         """Affichage → Mise en page → Par défaut."""
         self.restoreState(self._default_state)
+
+    def reset_all(self) -> None:
+        """Outils → Réinitialiser edupymac: every preference and the layout back to default."""
+        answer = QMessageBox.question(
+            self,
+            f"Réinitialiser {APP_NAME}",
+            "Toutes les préférences (taille du texte, thème, auteur, fichiers récents) et la "
+            "disposition des fenêtres vont revenir à leur état d'origine.\n\n"
+            "Les fichiers enregistrés ne sont pas touchés. Continuer ?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.settings.reset()
+        self.reset_layout()
 
     def show_about(self) -> None:
         QMessageBox.about(
