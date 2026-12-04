@@ -8,8 +8,8 @@ DEFAULT_FONT_SIZE = 13
 MIN_FONT_SIZE = 8
 MAX_FONT_SIZE = 40
 MAX_RECENT_FILES = 10
-THEMES = ("sombre", "clair")
-DEFAULT_THEME = "sombre"  # EduPython's default, "pour protéger les yeux"
+THEMES = ("automatique", "sombre", "clair")
+DEFAULT_THEME = "automatique"  # follows macOS: EduPython's dark style in dark mode
 
 
 class Settings(QObject):

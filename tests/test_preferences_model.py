@@ -5,7 +5,7 @@ from edupymac.preferences import Preferences
 
 def test_defaults():
     p = Preferences()
-    assert (p.font_size, p.theme, p.author) == (13, "sombre", "")
+    assert (p.font_size, p.theme, p.author) == (13, "automatique", "")
 
 
 def test_font_size_clamped():
@@ -23,4 +23,4 @@ def test_theme_validated():
     p = Preferences()
     with pytest.raises(ValueError):
         p.theme = "rose"
-    assert p.theme == "sombre"
+    assert p.theme == "automatique"

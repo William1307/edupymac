@@ -20,15 +20,19 @@ Windows install.
 Sources: `wiki/images/Debuggage_trucs_et_astuces_EduPython.png`, `wiki/images/Debug2.png`,
 `local/screenshots/PRES02.png`, `PRES12.png`.
 
+Checked on 2026-12-04 against EduPython 3 (PyScripter 3.6) running in a Windows VM.
+
 | Area | Contents |
 |---|---|
-| Top | Menu bar, then the toolbar ("Nouveau Fichier…" button, file/edit/run/debug icons, and a **"Rechercher:" search box in the toolbar**) |
-| Left (top) | **Explorateur de fichiers**: tree of drives/folders |
-| Left (bottom) | **Explorateur de code**: tree of the current file, with sections *Imports*, *Globals* and the functions; tabbed with **Messages** |
-| Centre | Editor tabs (`module1`, `module2`, …) with line numbers, a breakpoint margin (dots on executable lines) and folding |
-| Bottom | Tabs **Console Python**, **Variables**, **Sorties** |
-| Floating | **Surveillances** (watches): columns *Watches*, *Type* |
-| Status bar | line:column (`6: 1`), `Modifié`, `Insérer`, a status message (`Running`), interpreter status light (green/yellow/red) |
+| Top | Menu bar, then one row of toolbars, icons only, each with a tooltip. Order: Nouveau, Ouvrir, Sauvegarder, Tout Sauvegarder · Imprimer · Couper, Copier, Coller · Annuler, Rétablir · Rechercher, Rechercher le Suivant, Remplacer, Rechercher dans les fichiers, résultats · À propos ‖ Exécuter · Déboguer, Exécuter jusqu'au curseur, three step buttons, Pause, Arrêter · point d'arrêt, effacer les points d'arrêt, Exécuter la sélection (green lightning) ‖ Parcourir en arrière/avant · Désindenter, Indenter · commentaire · Numéros de ligne, Zoom +/-, Césure, Caractères spéciaux ‖ Versions du Python, Styles, Mise en page ‖ reset layout (red/green arrows), Jupyter, SQLite Browser, Aide. The "Rechercher:" box is PyScripter's find bar, a second row shown by Rechercher… |
+| Left | A narrow strip of auto-hidden panels: Explorateur de fichiers, **Explorateur de projets**, Explorateur de code (icons; the current one also shows its title vertically). Clicking one slides the panel out |
+| Centre | The editor fills the window: line numbers on a slate gutter, a right edge at column 80, editor tabs (`module1 ×`) **under** the editor with list/previous/next/close buttons on the right |
+| Bottom | One panel with a title bar (title, pin, ×) and tabs with icons **under** it: Pile d'appels, Variables, Surveillances, Points d'arrêts, Sorties, Messages, Console Python |
+| Status bar | Python version (`Conda 3.7 (64bit)`), `Distant`, line:column (`3:1`), `Modifié`, `Insérer`, interpreter status light |
+
+Dark style colours: chrome and gutter `#3a474e`, panel title bars `#2c353a`, editor and
+console `#1f1f26`, comments `#c38e30`. The icons are PyScripter's "Material" set: black
+shapes drawn light grey in the dark style.
 
 Variables panel: a tree with columns *Name / Type / Value*, root nodes `globals` and
 `locals`, and lists and dicts can be expanded.
@@ -56,8 +60,8 @@ Items known from the docs:
 | Outils | Outils → Réinitialiser (reset everything) | |
 | Toolbar | Double green/red arrow: reset the layout at next start | |
 
-The Projet menu is inherited from PyScripter; its items are ❓. edupymac leaves it out:
-lycée students don't use projects.
+The Projet menu is inherited from PyScripter; its items are ❓. edupymac will bring it
+back with the Explorateur de projets (decided 2026-12-04: the goal is an exact match).
 
 ## Editor behaviour ✅
 - New file templates begin with `# Créé par <utilisateur>, le <jj/mm/aaaa> avec EduPython`,

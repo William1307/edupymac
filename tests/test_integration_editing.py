@@ -42,7 +42,7 @@ def test_status_bar_follows_cursor_and_modified_flag(window, qtbot):
     editor.setText("a = 1\nb = 2\n")
     editor.setCursorPosition(1, 3)
     # QScintilla reports cursor moves from its UI-update notification, via the event loop.
-    qtbot.waitUntil(lambda: window.status_position.text() == "2: 4", timeout=2000)
+    qtbot.waitUntil(lambda: window.status_position.text() == "2:4", timeout=2000)
     assert window.status_modified.text() == "Modifié"
 
 

@@ -1,82 +1,145 @@
-"""The window's look: one icon set, flat panel headers, tabs on the left."""
+"""EduPython's look: its toolbars and icons, colours, panel tabs and the left strip."""
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.Qsci import QsciScintilla
+from PyQt6.QtCore import QSize
 from PyQt6.QtGui import QColor, QIcon, QPalette
-from PyQt6.QtWidgets import QApplication, QLabel, QStyle, QToolButton
+from PyQt6.QtWidgets import QApplication, QTabBar, QTabWidget
 
-from edupymac import icons
-from edupymac.main_window import TOOLBAR_ACTIONS, AppStyle
-
-
-def _centre_colour(icon: QIcon, mode: QIcon.Mode = QIcon.Mode.Normal) -> QColor:
-    image = icon.pixmap(QSize(64, 64), mode).toImage()
-    # The run triangle, the stop square and the "new" page's plus all cross the centre.
-    return image.pixelColor(image.width() // 2, image.height() // 2)
+from edupymac import icons, theme
+from edupymac.main_window import DOCKS, ICONS, PENDING, TOOLBARS
 
 
-def test_every_toolbar_button_has_an_icon(window):
-    for action_id in filter(None, TOOLBAR_ACTIONS):
-        assert not window.commands[action_id].icon().isNull(), action_id
+def _opaque_colours(icon: QIcon, mode: QIcon.Mode = QIcon.Mode.Normal) -> set[str]:
+    image = icon.pixmap(QSize(32, 32), mode).toImage()
+    return {
+        image.pixelColor(x, y).name()
+        for x in range(image.width())
+        for y in range(image.height())
+        if image.pixelColor(x, y).alpha() == 255
+    }
 
 
-def test_run_is_green_and_stop_is_red_but_grey_when_disabled(window):
-    assert _centre_colour(window.commands["run"].icon()).name() == icons.GREEN
-    stop = window.commands["stop"].icon()
-    assert _centre_colour(stop).name() == icons.RED
-    assert _centre_colour(stop, QIcon.Mode.Disabled).name() != icons.RED
+def test_toolbars_have_edupythons_buttons_in_order(window):
+    for name, _title, items in TOOLBARS:
+        bar = window.toolbars[name]
+        expected = [window.commands[i] for i in items if i not in (None, "layout")]
+        assert [a for a in bar.actions() if a in window.commands.values()] == expected, name
 
 
-def test_icons_follow_a_light_dark_switch(window, qtbot):
-    # A system appearance change arrives as a new application palette (posted events).
-    original = QApplication.palette()
-    palette = QPalette(original)
+def test_every_toolbar_button_has_an_icon_and_a_french_tooltip(window):
+    assert set(ICONS) - {"layout"} <= set(window.commands)
+    for action_id in ICONS.keys() - {"layout"}:
+        action = window.commands[action_id]
+        assert not action.icon().isNull(), action_id
+        assert action.toolTip(), action_id
+    assert window.commands["copy"].toolTip() == "Copier"
+    assert window.commands["cut"].toolTip() == "Couper"
+
+
+def test_icons_take_the_text_colour_but_keep_their_own_colours():
+    palette = QPalette()
     palette.setColor(QPalette.ColorRole.WindowText, QColor("#ff00ff"))
-    explorer_up = window.file_explorer.findChildren(QToolButton)[0]
-    try:
-        QApplication.setPalette(palette)
-        qtbot.waitUntil(lambda: _centre_colour(window.commands["new"].icon()).name() == "#ff00ff")
-        qtbot.waitUntil(lambda: _centre_colour(explorer_up.icon()).name() == "#ff00ff")
-    finally:
-        QApplication.setPalette(original)
+    assert "#ff00ff" in _opaque_colours(icons.icon("Cut", palette))
+    assert "#ff00ff" not in _opaque_colours(icons.icon("Run", palette))  # stays green
 
 
-def test_tabbed_panels_show_tabs_only_and_a_lone_panel_shows_its_title(window, qtbot):
+def test_disabled_icons_are_faded(window):
+    stop = window.commands["stop"].icon()
+    assert _opaque_colours(stop) and not _opaque_colours(stop, QIcon.Mode.Disabled)
+
+
+def test_theme_choice_sets_edupythons_colours(window, settings):
+    settings.set_theme("clair")
+    assert QApplication.palette().color(QPalette.ColorRole.Window).name() == "#f0f0f0"
+    settings.set_theme("sombre")
+    assert QApplication.palette().color(QPalette.ColorRole.Window).name() == "#3a474e"
+    assert QApplication.palette().color(QPalette.ColorRole.Base).name() == "#1f1f26"
+
+
+def test_automatique_follows_macos(monkeypatch):
+    class Hints:
+        def __init__(self, scheme):
+            self._scheme = scheme
+
+        def colorScheme(self):  # noqa: N802
+            return self._scheme
+
+    from PyQt6.QtCore import Qt
+
+    monkeypatch.setattr(theme.QGuiApplication, "styleHints", lambda: Hints(Qt.ColorScheme.Dark))
+    assert theme.resolve("automatique") == "sombre"
+    monkeypatch.setattr(theme.QGuiApplication, "styleHints", lambda: Hints(Qt.ColorScheme.Light))
+    assert theme.resolve("automatique") == "clair"
+    assert theme.resolve("sombre") == "sombre"
+
+
+def test_explorers_start_folded_in_the_left_strip(window):
     window.show()
-    console, files = window.docks["console"], window.docks["files"]
-    qtbot.waitUntil(lambda: not isinstance(console.titleBarWidget(), QLabel))
-    assert console.titleBarWidget() is not None  # an empty bar: Qt's own would come back
-    title = files.titleBarWidget()
-    assert isinstance(title, QLabel)
-    assert title.text() == "Explorateur de fichiers"
+    for name in ("files", "outline"):
+        assert window.docks[name].isHidden(), name
+    assert window.side_strip.isVisible()
+    window.slide_out("files")
+    assert window.docks["files"].isVisible()
+    window.slide_out("outline")  # one panel out at a time
+    assert window.docks["outline"].isVisible() and window.docks["files"].isHidden()
+    window.slide_out("outline")
+    assert window.docks["outline"].isHidden()
 
 
-def test_a_floating_panel_gets_a_normal_window_frame(window, qtbot):
+def test_the_pin_folds_a_panel_and_pins_it_back(window):
     window.show()
-    dock = window.docks["files"]
-    dock.setFloating(True)
-    qtbot.waitUntil(lambda: dock.titleBarWidget() is None)
-    dock.setFloating(False)
-    qtbot.waitUntil(lambda: isinstance(dock.titleBarWidget(), QLabel))
+    console = window.docks["console"]
+    window.toggle_autohide("console")
+    assert console.isHidden()
+    window.slide_out("console")
+    window.toggle_autohide("console")  # pinned back: stays open
+    assert console.isVisible()
+    window.toggle_autohide("files")
+    window.toggle_autohide("outline")
+    assert not window.side_strip.isVisible()  # nothing left to fold
 
 
-def test_a_panel_left_alone_in_its_tab_group_gets_its_title_back(window, qtbot):
+def test_bottom_panels_are_tabs_with_icons(window, qtbot):
     window.show()
-    outline = window.docks["outline"]
-    qtbot.waitUntil(lambda: not isinstance(outline.titleBarWidget(), QLabel))
-    window.docks["messages"].close()
-    qtbot.waitUntil(lambda: isinstance(outline.titleBarWidget(), QLabel))
+    bottom = [spec.title for spec in DOCKS if not spec.autohide]
+
+    def tab_icons() -> dict[str, bool]:
+        found = {}
+        for bar in window.findChildren(QTabBar):
+            if bar.parent() is window:
+                for i in range(bar.count()):
+                    found[bar.tabText(i)] = not bar.tabIcon(i).isNull()
+        return found
+
+    qtbot.waitUntil(lambda: all(tab_icons().get(title) for title in bottom))
 
 
-def test_tabs_are_aligned_left():
-    hint = AppStyle().styleHint(QStyle.StyleHint.SH_TabBar_Alignment)
-    assert hint == Qt.AlignmentFlag.AlignLeft.value
+def test_editor_tabs_sit_under_the_editor(window):
+    assert window.editor_tabs.tabPosition() == QTabWidget.TabPosition.South
 
 
-def test_file_explorer_buttons_are_flat_icons_with_tooltips(window):
-    buttons = window.file_explorer.findChildren(QToolButton)
-    assert [b.toolTip() for b in buttons] == [
-        "Dossier parent",
-        "Dossier personnel",
-        "Choisir un dossier",
-    ]
-    assert all(b.autoRaise() and not b.icon().isNull() and not b.text() for b in buttons)
+def test_view_toggles_reach_the_editors(window):
+    editor = window.editing.new_file("Python")
+    assert editor.marginWidth(0) > 0
+    window.commands["line_numbers"].trigger()
+    assert editor.marginWidth(0) == 0
+    window.commands["word_wrap"].trigger()
+    assert editor.wrapMode() == QsciScintilla.WrapMode.WrapWord
+    window.commands["special_chars"].trigger()
+    assert editor.eolVisibility()
+    editor.set_font_size(20)  # zooming keeps the line numbers hidden
+    assert editor.marginWidth(0) == 0
+    second = window.editing.new_file("Python")  # new documents get the same options
+    assert second.marginWidth(0) == 0 and second.wrapMode() == QsciScintilla.WrapMode.WrapWord
+
+
+def test_rechercher_opens_the_find_bar(window):
+    window.show()
+    assert window.find_toolbar.isHidden()
+    window.commands["find"].trigger()
+    assert window.find_toolbar.isVisible()
+
+
+def test_pending_buttons_are_shown_disabled(window):
+    for action_id in PENDING:
+        assert not window.commands[action_id].isEnabled(), action_id

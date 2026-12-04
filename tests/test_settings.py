@@ -30,8 +30,8 @@ def test_single_recent_file_round_trip(settings):
     assert settings.recent_files() == ["/only.py"]
 
 
-def test_theme_defaults_to_sombre_and_persists(settings, qtbot):
-    assert settings.theme() == "sombre"
+def test_theme_defaults_to_automatique_and_persists(settings, qtbot):
+    assert settings.theme() == "automatique"
     with qtbot.waitSignal(settings.theme_changed) as blocker:
         settings.set_theme("clair")
     assert blocker.args == ["clair"]
@@ -63,10 +63,10 @@ def test_reset_forgets_everything_and_tells_the_ui(qtbot, settings):
     ):
         settings.reset()
     assert font.args == [DEFAULT_FONT_SIZE]
-    assert theme.args == ["sombre"]
+    assert theme.args == ["automatique"]
     assert (settings.font_size(), settings.theme(), settings.author()) == (
         DEFAULT_FONT_SIZE,
-        "sombre",
+        "automatique",
         "",
     )
     assert settings.recent_files() == []

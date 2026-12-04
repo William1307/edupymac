@@ -21,7 +21,7 @@ def test_python_lexer_and_margins(qtbot):
     assert ed.marginWidth(0) > 0  # line numbers
     assert ed.marginWidth(1) > 0  # breakpoints
     assert ed.marginWidth(2) > 0  # folding
-    assert ed.edgeColumn() == 100
+    assert ed.edgeColumn() == 80  # EduPython's right edge
 
 
 def test_breakpoints_toggle_and_signal(qtbot):

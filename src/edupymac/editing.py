@@ -12,11 +12,13 @@ from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog
 
 from edupymac import APP_NAME, templates
 from edupymac.editor import CodeEditor
+from edupymac.theme import resolve
 
 if TYPE_CHECKING:
     from edupymac.main_window import MainWindow
 
 OUTLINE_DELAY_MS = 400
+VIEW_TOGGLES = ("line_numbers", "word_wrap", "special_chars")
 OPEN_FILTER = "Python (*.py *.pyw);;Tous les fichiers (*)"
 
 # Actions that only make sense with a document open.
@@ -78,6 +80,10 @@ class EditingController(QObject):
             "toggle_breakpoint": self.toggle_breakpoint,
             "clear_breakpoints": lambda: self._with_editor(CodeEditor.clear_breakpoints),
         }
+        # Affichage toggles, applied to every editor (EduPython starts with line numbers on).
+        c["line_numbers"].setChecked(True)
+        for action_id in VIEW_TOGGLES:
+            handlers[action_id] = lambda _checked: self._apply_view_options()
         for action_id, slot in handlers.items():
             c[action_id].triggered.connect(slot)
             c[action_id].setEnabled(True)
@@ -93,7 +99,6 @@ class EditingController(QObject):
         self.tabs.file_saved.connect(window.settings.add_recent_file)
         self.tabs.file_saved.connect(lambda _p: self._update_title())
         self.tabs.zoom_requested.connect(self._zoom)
-        window.settings.theme_changed.connect(self._apply_theme)
         window.console.zoom_requested.connect(self._zoom)
 
         window.file_explorer.file_activated.connect(self.open_path)
@@ -152,7 +157,8 @@ class EditingController(QObject):
     def _prepare(self, editor: CodeEditor) -> None:
         """Apply the user's font size and hook the outline refresh, once per editor."""
         editor.set_font_size(self.w.settings.font_size())
-        editor.set_theme(self.w.settings.theme())
+        editor.set_theme(resolve(self.w.settings.theme()))
+        self._apply_view_options(editor)
         if not editor.property("edupymac_wired"):
             editor.setProperty("edupymac_wired", True)
             self.w.editor_completer.attach(editor)
@@ -222,7 +228,8 @@ class EditingController(QObject):
 
     # ---- search -----------------------------------------------------
     def focus_search(self) -> None:
-        """Recherche → Rechercher…: jump to the toolbar search box, prefilled with the selection."""
+        """Recherche → Rechercher…: open the find bar, prefilled with the selection."""
+        self.w.find_toolbar.show()
         editor = self.tabs.current_editor()
         if editor is not None and editor.hasSelectedText():
             selected = editor.selectedText()
@@ -284,7 +291,7 @@ class EditingController(QObject):
         self._update_central_and_title()
 
     def _show_position(self, line: int, column: int) -> None:
-        self.w.status_position.setText(f"{line}: {column}")
+        self.w.status_position.setText(f"{line}:{column}")
 
     def _show_modified(self, modified: bool) -> None:
         self.w.status_modified.setText("Modifié" if modified else "")
@@ -305,9 +312,19 @@ class EditingController(QObject):
         self.w.setWindowFilePath(str(path) if path else "")
         self.w.setWindowModified(editor.isModified())
 
-    def _apply_theme(self, theme: str) -> None:
+    def _apply_view_options(self, editor: CodeEditor | None = None) -> None:
+        """Affichage → Numéros de ligne / Césure / Caractères spéciaux, on one or all editors."""
+        c = self.w.commands
+        for target in [editor] if editor is not None else self.tabs.editors():
+            target.set_view_options(
+                line_numbers=c["line_numbers"].isChecked(),
+                word_wrap=c["word_wrap"].isChecked(),
+                special_chars=c["special_chars"].isChecked(),
+            )
+
+    def _apply_theme(self, choice: str) -> None:
         for editor in self.tabs.editors():
-            editor.set_theme(theme)
+            editor.set_theme(resolve(choice))
 
     def _zoom(self, step: int) -> None:
         self.w.settings.set_font_size(self.w.settings.font_size() + step)

@@ -315,6 +315,7 @@ def test_set_input_enabled_false_blocks_typing(qtbot):
     assert w.toPlainText() == PROMPT + "abc"
 
 
-def test_dark_background(qtbot):
+def test_background_follows_the_application_theme(qtbot):
+    # No colours of its own: the window's palette makes it dark or light like the editor.
     w = make(qtbot)
-    assert w.palette().base().color().lightness() < 80
+    assert w.palette().base().color() == QApplication.palette().base().color()
