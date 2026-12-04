@@ -203,11 +203,12 @@ def test_popup_other_keys_are_not_consumed(popup):
     assert popup.handle_key(key(Qt.Key.Key_A)) is False
 
 
-def test_popup_huge_docstring_is_shown_whole(popup):
+def test_popup_huge_docstring_is_cut_to_a_short_summary(popup):
     doc = "ligne\n" * 50_000
     item = Completion(name="f", complete="f", type="function", signature="f()", docstring=doc)
     popup.show_completions([item], QPoint())
-    assert popup.docstring_text() == "f()\n\n" + doc.strip()
+    head, text = popup.docstring_text().split("\n")
+    assert head == "f()" and text.startswith("ligne ligne") and text.endswith("…")
 
 
 def test_popup_set_details_for_an_unknown_name_is_ignored(popup):
