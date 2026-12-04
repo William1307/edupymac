@@ -60,11 +60,15 @@ Items known from the docs:
 | Outils | Outils → Réinitialiser (reset everything) | |
 | Toolbar | Double green/red arrow: reset the layout at next start | |
 
-The Projet menu is inherited from PyScripter; its items are ❓. edupymac will bring it
-back with the Explorateur de projets (decided 2026-12-04: the goal is an exact match).
+The Projet menu is inherited from PyScripter. edupymac uses PyScripter's items and their
+French wording (from its translation): Nouveau projet, Ouvrir un projet..., Projets
+Récents, Sauvegarder le projet, Sauvegarder le projet sous..., Explorateur de projets.
+The explorer shows the project (« Sans nom » until saved) with Fichiers and Exécuter les
+Configurations. Not confirmed in EduPython itself ❓. edupymac saves projects as JSON
+`.edupyproj` files, not PyScripter's `.psproj`, so the two cannot open each other's.
 
 ## Editor behaviour ✅
-- New file templates begin with `# Créé par <utilisateur>, le <jj/mm/aaaa> avec EduPython`,
+- New file templates begin with `# Créé par <utilisateur>, le <jj/mm/aaaa> en Python 3.x`,
   then `from lycee import *` for the Lycée template.
 - After `:`, Enter auto-indents. Tab / Shift+Tab indent and unindent a selection.
   Triple quotes are used to comment out several lines.
@@ -109,4 +113,4 @@ redistributing them publicly.
 - Every menu item and its shortcut (screenshot each menu)
 - The exact "Nouveau Fichier…" template dialog
 - `pip list` from EduPython 3.14
-- What the Projet menu contains
+- Whether EduPython changes PyScripter's Projet menu items

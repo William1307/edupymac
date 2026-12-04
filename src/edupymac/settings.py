@@ -18,6 +18,7 @@ class Settings(QObject):
     font_size_changed = pyqtSignal(int)
     theme_changed = pyqtSignal(str)
     recent_files_changed = pyqtSignal()
+    recent_projects_changed = pyqtSignal()
 
     def __init__(self, qsettings: QSettings | None = None, parent: QObject | None = None):
         super().__init__(parent)
@@ -93,6 +94,19 @@ class Settings(QObject):
         self._s.setValue("files/recent", [])
         self.recent_files_changed.emit()
 
+    # --- recent projects (Projet → Projets Récents) ---------------------
+    def recent_projects(self) -> list[str]:
+        value = self._s.value("projects/recent", [])
+        if isinstance(value, str):
+            value = [value]
+        return [str(v) for v in value or []]
+
+    def add_recent_project(self, path: str) -> None:
+        projects = [p for p in self.recent_projects() if p != path]
+        projects.insert(0, path)
+        self._s.setValue("projects/recent", projects[:MAX_RECENT_FILES])
+        self.recent_projects_changed.emit()
+
     # --- everything ----------------------------------------------------
     def reset(self) -> None:
         """Forget every setting (Outils → Réinitialiser edupymac) and tell the UI."""
@@ -101,3 +115,4 @@ class Settings(QObject):
         self.font_size_changed.emit(self.font_size())
         self.theme_changed.emit(self.theme())
         self.recent_files_changed.emit()
+        self.recent_projects_changed.emit()
