@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import shutil
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
@@ -17,6 +18,10 @@ from PyQt6.QtWidgets import (
 )
 
 _NO_PIP_MARKER = "No module named pip"
+
+
+def _utf8_decoder() -> codecs.IncrementalDecoder:
+    return codecs.getincrementaldecoder("utf-8")("replace")
 
 
 class PipInstaller(QObject):
@@ -38,6 +43,7 @@ class PipInstaller(QObject):
         self._tried_uv = False
         self._log = ""
         self._pip_args: list[str] = []
+        self._decoder = _utf8_decoder()
 
     def install(self, names: list[str], proxy: str | None = None, upgrade: bool = False) -> None:
         """Install ``names``. Does nothing if an installation is already running."""
@@ -52,6 +58,7 @@ class PipInstaller(QObject):
             self._pip_args += ["--proxy", proxy]
         if upgrade:
             self._pip_args.append("--upgrade")
+        self._decoder = _utf8_decoder()
         self._process.start(self._python, ["-m", "pip", "install", *self._pip_args])
 
     def is_running(self) -> bool:
@@ -63,24 +70,24 @@ class PipInstaller(QObject):
         if not self._running:
             return
         self._cancelled = True
-        if self._process.state() == QProcess.ProcessState.NotRunning:
-            self._finish(False)
-        else:
-            self._process.kill()
+        # ``finished`` (or ``errorOccurred`` for a start that fails) reports the cancel. Finishing
+        # here too emitted ``finished`` twice when cancel() ran from an ``output`` slot.
+        self._process.kill()
 
     def _emit(self, text: str) -> None:
         self._log += text
         self.output.emit(text)
 
-    def _on_ready_read(self) -> None:
-        data = bytes(self._process.readAllStandardOutput())
-        if data:
-            self._emit(data.decode("utf-8", errors="replace"))
+    def _on_ready_read(self, final: bool = False) -> None:
+        # Incremental: a multi-byte character may be cut across two reads.
+        text = self._decoder.decode(bytes(self._process.readAllStandardOutput()), final)
+        if text:
+            self._emit(text)
 
     def _on_process_finished(self, exit_code: int, _status: QProcess.ExitStatus) -> None:
         if not self._running:
             return
-        self._on_ready_read()
+        self._on_ready_read(final=True)
         if self._cancelled:
             self._emit("\nInstallation annulée.\n")
             self._finish(False)
@@ -102,6 +109,7 @@ class PipInstaller(QObject):
             self._finish(False)
             return
         self._emit("\npip n'est pas disponible : installation avec uv.\n")
+        self._decoder = _utf8_decoder()
         self._process.start(uv, ["pip", "install", "--python", self._python, *self._pip_args])
 
     def _on_error(self, error: QProcess.ProcessError) -> None:

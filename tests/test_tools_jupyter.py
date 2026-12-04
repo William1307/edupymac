@@ -72,13 +72,7 @@ def test_start_emits_started_with_url(qtbot, server, tmp_path):
     assert f"-m notebook --notebook-dir {tmp_path}" in "".join(chunks)
 
 
-def test_started_emitted_only_once(qtbot, server, tmp_path):
-    urls = []
-    server.started.connect(urls.append)
-    server.start(tmp_path)
-    qtbot.waitUntil(lambda: len(urls) == 1, timeout=10000)
-    qtbot.wait(200)
-    assert len(urls) == 1
+# ``started`` only once: see test_tools_edges.py (the URL printed twice, then a marker).
 
 
 def test_start_twice_returns_false(qtbot, server, tmp_path):

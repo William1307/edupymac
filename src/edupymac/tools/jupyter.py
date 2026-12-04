@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from edupymac.tools.pip import PipInstaller
+from edupymac.tools.pip import PipInstaller, _utf8_decoder
 
 _URL_RE = re.compile(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])[^\s]*")
 _START_LABEL = "Démarrer le serveur Jupyter"
@@ -40,10 +40,10 @@ class JupyterServer(QObject):
         self._process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self._process.readyReadStandardOutput.connect(self._on_ready_read)
         self._process.finished.connect(self._on_finished)
-        self._process.errorOccurred.connect(self._on_error)
         self._running = False
         self._url_found = False
         self._log = ""
+        self._decoder = _utf8_decoder()
 
     def is_installed(self) -> bool:
         """Whether ``import notebook`` works with this interpreter (short timeout)."""
@@ -64,6 +64,7 @@ class JupyterServer(QObject):
             return False
         self._url_found = False
         self._log = ""
+        self._decoder = _utf8_decoder()
         self._running = True
         # --no-browser: the dialog opens the URL itself, once, from the log.
         self._process.start(
@@ -87,11 +88,11 @@ class JupyterServer(QObject):
         """Whether the server process is alive."""
         return self._running
 
-    def _on_ready_read(self) -> None:
-        data = bytes(self._process.readAllStandardOutput())
-        if not data:
+    def _on_ready_read(self, final: bool = False) -> None:
+        # Incremental: a multi-byte character may be cut across two reads.
+        text = self._decoder.decode(bytes(self._process.readAllStandardOutput()), final)
+        if not text:
             return
-        text = data.decode("utf-8", errors="replace")
         self.output.emit(text)
         if self._url_found:
             return
@@ -103,14 +104,10 @@ class JupyterServer(QObject):
             self.started.emit(match.group(0))
 
     def _on_finished(self, _code: int, _status: QProcess.ExitStatus) -> None:
-        self._on_ready_read()
+        self._on_ready_read(final=True)
         if self._running:
             self._running = False
             self.stopped.emit()
-
-    def _on_error(self, error: QProcess.ProcessError) -> None:
-        if error == QProcess.ProcessError.FailedToStart:
-            self._running = False
 
 
 class JupyterDialog(QDialog):
@@ -194,7 +191,6 @@ class JupyterDialog(QDialog):
             self._status.setText("Impossible de démarrer le serveur Jupyter.")
 
     def _on_started(self, url: str) -> None:
-        self._toggle_button.setText(_STOP_LABEL)
         self._status.setText(f"Serveur démarré : {url}")
         QDesktopServices.openUrl(QUrl(url))
 
@@ -202,9 +198,7 @@ class JupyterDialog(QDialog):
         self._refresh()
 
     def _install(self) -> None:
-        if self._installer.is_running():
-            return
-        self._install_button.setEnabled(False)
+        self._install_button.setEnabled(False)  # so it cannot be clicked while installing
         self._status.setText("Installation de notebook en cours…")
         self._installer.install(["notebook"])
 

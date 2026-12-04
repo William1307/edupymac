@@ -45,7 +45,6 @@ class EditorCompleter(QObject):
         self._dot_timer.timeout.connect(self._on_dot_timeout)
         self._details_ctx: tuple[CodeEditor, str, int, int] | None = None
         self._details_ids: dict[int, tuple[int, str]] = {}
-        self._details_counter = 0
         self.popup.details_requested.connect(self._on_details_requested)
         engine.details_ready.connect(self._on_details)
         engine.completions_ready.connect(self._on_completions)
@@ -139,7 +138,8 @@ class EditorCompleter(QObject):
         if anchor is None or line != anchor[0] or col < anchor[1]:
             self.popup.close()
             return
-        if key in _NAVIGATION_KEYS or (text and not _is_ident(text)):
+        # isprintable: Backspace's \x08 must refilter, not close.
+        if key in _NAVIGATION_KEYS or (text.isprintable() and text and not _is_ident(text)):
             self.popup.close()
             return
         prefix = editor.text(line)[anchor[1] : col]
@@ -162,7 +162,8 @@ class EditorCompleter(QObject):
 
     def _request_completion(self, editor: CodeEditor, *, auto_insert: bool) -> None:
         line, col = editor.getCursorPosition()
-        self._latest_id += 1
+        # Shared engine: the other completer's replies must never match our ids.
+        self._latest_id = self._engine.next_id()
         self._pending = {
             "editor": editor,
             "pos": (line, col),
@@ -197,9 +198,9 @@ class EditorCompleter(QObject):
         if ctx is None:
             return
         _, source, line, col = ctx
-        self._details_counter += 1
-        self._details_ids[self._details_counter] = (self._latest_id, completion.name)
-        self._engine.request_details(self._details_counter, source, line, col, completion.name)
+        request_id = self._engine.next_id()
+        self._details_ids[request_id] = (self._latest_id, completion.name)
+        self._engine.request_details(request_id, source, line, col, completion.name)
 
     def _on_details(self, request_id: int, signature: str, docstring: str) -> None:
         # Ignore replies that belong to an earlier completion popup.

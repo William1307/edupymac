@@ -21,7 +21,8 @@ import traceback
 import types
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_RUNNER_FILE = os.path.abspath(__file__)
+# Compared with realpath'd frame files: /tmp, a DMG volume or a home folder may be symlinks.
+_HERE_REAL = os.path.realpath(_HERE)
 _MAX_REPR = 200
 _REPR_FAILED = "<repr() a échoué>"
 
@@ -66,6 +67,11 @@ def _load_protocol():
 
 def _under(path: str, roots: tuple[str, ...]) -> bool:
     return any(path == root or path.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
+
+
+def _is_own_file(filename: str) -> bool:
+    """True for the runner's own files (runner.py, debugger.py, protocol.py)."""
+    return _under(os.path.realpath(filename), (_HERE_REAL,))
 
 
 class Runner:
@@ -220,12 +226,9 @@ class Runner:
             if frame is None:
                 exec(compiled, self._namespace)
             else:
-                # Paused: run in the frame being looked at, without tracing the console code.
-                sys.settrace(None)
-                try:
-                    exec(compiled, frame.f_globals, frame.f_locals)
-                finally:
-                    sys.settrace(self._bdb.trace_dispatch)
+                # Paused: run in the frame being looked at. Tracing is off here: suspended inside
+                # the trace callback, or already cleared at an exception pause.
+                exec(compiled, frame.f_globals, frame.f_locals)
         except BaseException as exc:  # noqa: BLE001
             self._pending.clear()
             ok = self._report(exc)
@@ -243,7 +246,7 @@ class Runner:
             known = bool(filename) and not filename.startswith("<")
             if known:
                 real = os.path.realpath(filename)
-                known = not _under(real, self._library_roots) and not _under(real, (_HERE,))
+                known = not _under(real, self._library_roots) and not _is_own_file(filename)
             self._student_cache[filename] = known
         return known
 
@@ -379,7 +382,7 @@ class Runner:
         frames = [
             f
             for f in traceback.extract_tb(exc.__traceback__)
-            if os.path.abspath(f.filename) != _RUNNER_FILE
+            if not _is_own_file(f.filename)  # runner.py, and debugger.py in a debug run
         ]
         listing = [{"file": f.filename, "line": f.lineno or 0, "function": f.name} for f in frames]
         if isinstance(exc, SyntaxError) and exc.lineno:
