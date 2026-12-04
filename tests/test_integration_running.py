@@ -33,18 +33,6 @@ def test_run_file_prints_and_fills_variables(live_window, qtbot, tmp_path):
     assert w.variables.topLevelItemCount() >= 1
 
 
-def test_run_saves_a_modified_file_first(live_window, qtbot, tmp_path):
-    w = live_window
-    path = tmp_path / "prog.py"
-    path.write_text("print('ancien')\n", encoding="utf-8")
-    editor = w.editing.open_path(str(path))
-    editor.setText("print('nouveau')\n")
-    with qtbot.waitSignal(w.running.client.finished, timeout=15000):
-        w.running.run_current_file()
-    assert path.read_text(encoding="utf-8") == "print('nouveau')\n"
-    assert "nouveau" in _console_text(w)
-
-
 def test_exception_is_shown_in_the_console(live_window, qtbot, tmp_path):
     w = live_window
     path = tmp_path / "boom.py"

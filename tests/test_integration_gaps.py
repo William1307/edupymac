@@ -171,12 +171,12 @@ def test_breakpoints_are_sent_once_even_after_switching_tabs(live_window, tmp_pa
     assert calls == [(os.path.realpath(tmp_path / "un.py"), {1})]
 
 
-def test_breakpoints_of_an_untitled_document_are_kept_local(live_window, monkeypatch):
+def test_breakpoints_of_an_untitled_document_are_named_after_its_tab(live_window, monkeypatch):
     w = live_window
     editor = w.editor_tabs.new_document("a = 1\n")  # "new" would ask for a template
     calls = spy_breakpoints(monkeypatch, w)
     editor.toggle_breakpoint(1)
-    assert calls == []
+    assert calls == [(f"<{w.editor_tabs.title_of(editor)}>", {1})]
 
 
 def test_breakpoints_reach_a_running_program(live_window, qtbot, tmp_path, monkeypatch):
@@ -295,34 +295,6 @@ def test_a_killed_runner_announces_the_fresh_namespace(live_window):
     before = restart_messages(w)
     w.running.client.restarted.emit()  # Stop was ignored and the runner was killed
     assert restart_messages(w) == before + 1
-
-
-def spy_save(monkeypatch, window, result):
-    saved = []
-
-    def save(editor):
-        saved.append(editor)
-        return result
-
-    monkeypatch.setattr(window.editor_tabs, "save", save)
-    return saved
-
-
-def test_an_untitled_unmodified_document_is_saved_before_running(live_window, monkeypatch):
-    w = live_window
-    editor = w.editor_tabs.new_document("print(1)\n")
-    editor.setModified(False)
-    saved = spy_save(monkeypatch, w, False)
-    assert w.running.save_for_run(editor) is None
-    assert saved == [editor]
-
-
-def test_a_failed_save_runs_nothing(live_window, tmp_path, monkeypatch):
-    w = live_window
-    editor = _open(w, tmp_path, "a = 1\n")
-    editor.setText("a = 2\n")  # modified: it must be saved before running
-    spy_save(monkeypatch, w, False)
-    assert w.running.save_for_run(editor) is None
 
 
 def test_run_selection_while_paused_runs_in_the_paused_program(live_window, qtbot, tmp_path):

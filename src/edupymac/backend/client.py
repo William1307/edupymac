@@ -94,9 +94,13 @@ class PythonClient(QObject):
         self._teardown()
         self._set_state("inactive")
 
-    def run_file(self, path: str) -> None:
-        """Run a file in a fresh ``__main__``. Ignored unless the client is ready."""
-        self._send_command({"cmd": "run", "path": str(path)})
+    def run_file(self, path: str, source: str | None = None) -> None:
+        """Run a file in a fresh ``__main__``. Ignored unless the client is ready.
+
+        With ``source``, run that text instead of the file on disk. ``path`` may then be
+        ``"<title>"`` for an untitled document.
+        """
+        self._send_command({"cmd": "run", "path": str(path), "source": source})
 
     def run_code(self, code: str) -> None:
         """Run a console line or a selection in the current namespace.
@@ -108,13 +112,17 @@ class PythonClient(QObject):
         else:
             self._send_command({"cmd": "exec", "code": code})
 
-    def debug_file(self, path: str, breakpoints: dict[str, set[int]]) -> None:
-        """Run a file under the debugger. Ignored unless the client is ready."""
+    def debug_file(
+        self, path: str, breakpoints: dict[str, set[int]], source: str | None = None
+    ) -> None:
+        """Run a file under the debugger (``source`` as in ``run_file``). Ignored unless ready."""
         if self._state != "ready" or self._socket is None:
             return
         self._write({"cmd": "set_watches", "expressions": list(self._watches)})
         lines = {str(file): sorted(int(n) for n in nums) for file, nums in breakpoints.items()}
-        self._send_command({"cmd": "debug", "path": str(path), "breakpoints": lines})
+        self._send_command(
+            {"cmd": "debug", "path": str(path), "breakpoints": lines, "source": source}
+        )
 
     def set_breakpoints(self, path: str, lines: set[int]) -> None:
         """Replace the breakpoints of one file. Allowed any time the process is up."""

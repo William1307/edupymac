@@ -11,6 +11,7 @@ import builtins
 import codeop
 import importlib.util
 import io
+import linecache
 import os
 import queue
 import reprlib
@@ -86,6 +87,7 @@ class Runner:
         self._namespace: dict = {"__name__": "__main__"}
         self._pending: list[str] = []  # lines of an incomplete console statement
         self._user_dir: str | None = None  # folder of the last run file, first on sys.path
+        self._main_file: str | None = None  # file name of the last run, maybe "<module1>"
         self._baseline_modules = set(sys.modules)
         self._library_roots = tuple(
             os.path.realpath(p) for p in {sys.prefix, sys.base_prefix, sys.exec_prefix}
@@ -169,37 +171,51 @@ class Runner:
         cmd = msg.get("cmd")
         if cmd == "run":
             self._pending.clear()
-            self._run_file(msg["path"])
+            self._run_file(msg["path"], msg.get("source"))
         elif cmd == "exec":
             self._exec(msg.get("code", ""))
         elif cmd == "debug":
             self._pending.clear()
-            self._debug_file(msg["path"], msg.get("breakpoints", {}))
+            self._debug_file(msg["path"], msg.get("breakpoints", {}), msg.get("source"))
 
     # ------------------------------------------------------------------ run
-    def _run_file(self, path: str) -> None:
+    def _run_file(self, path: str, source: str | None = None) -> None:
         ok = True
         try:
-            code = self._prepare(path)
+            code = self._prepare(path, source)
             exec(code, self._namespace)
         except BaseException as exc:  # noqa: BLE001 - everything user code raises
             ok = self._report(exc)
         self._finish(ok)
 
-    def _prepare(self, path: str):
-        """Set up a fresh ``__main__`` for ``path`` and return its compiled code."""
+    def _prepare(self, path: str, source: str | None = None):
+        """Set up a fresh ``__main__`` for ``path`` and return its compiled code.
+
+        ``source`` is the editor's text, run instead of the file on disk; ``path`` is then
+        ``"<module1>"`` for an untitled document, run from the home folder.
+        """
         self._reload_user_modules()
-        folder = os.path.dirname(os.path.abspath(path))
-        os.chdir(folder)
         # With -P nothing of ours is on sys.path[0]: replace only the previous run's folder.
         if self._user_dir in sys.path:
             sys.path.remove(self._user_dir)
-        sys.path.insert(0, folder)
-        self._user_dir = folder
+        self._user_dir = None
+        if path.startswith("<"):
+            os.chdir(os.path.expanduser("~"))
+        else:
+            folder = os.path.dirname(os.path.abspath(path))
+            os.chdir(folder)
+            sys.path.insert(0, folder)
+            self._user_dir = folder
+        self._main_file = path
         sys.argv = [path]
         self._namespace = {"__name__": "__main__", "__file__": path}
-        with open(path, "rb") as handle:
-            source = handle.read()
+        if source is None:
+            linecache.cache.pop(path, None)  # forget the text of an earlier unsaved run
+            with open(path, "rb") as handle:
+                source = handle.read()
+        else:
+            # Tracebacks and breakpoints read the lines from here, not from the disk.
+            linecache.cache[path] = (len(source), None, source.splitlines(True), path)
         return compile(source, path, "exec")
 
     def _reload_user_modules(self) -> None:
@@ -241,6 +257,8 @@ class Runner:
     # ------------------------------------------------------------------ debugger
     def _is_student_file(self, filename: str) -> bool:
         """True for the student's own files: not the runner, the stdlib or site-packages."""
+        if filename == self._main_file:  # also an untitled "<module1>"
+            return True
         known = self._student_cache.get(filename)
         if known is None:
             known = bool(filename) and not filename.startswith("<")
@@ -250,10 +268,10 @@ class Runner:
             self._student_cache[filename] = known
         return known
 
-    def _debug_file(self, path: str, breakpoints: dict) -> None:
+    def _debug_file(self, path: str, breakpoints: dict, source: str | None = None) -> None:
         ok = True
         try:
-            code = self._prepare(path)
+            code = self._prepare(path, source)
             self._bdb.run_student(code, self._namespace, breakpoints)
         except self._debugger.DebugQuit:
             ok = False
