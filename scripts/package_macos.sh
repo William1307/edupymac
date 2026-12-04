@@ -26,6 +26,13 @@ rm -f "$student"/lib/python3.13/EXTERNALLY-MANAGED  # let the app's pip install 
   "${STUDENT_PACKAGES[@]}"
 "$student/bin/python3" -c "import tkinter, turtle, lycee, numpy, matplotlib, scipy, sympy, pandas, PIL"
 
+# DB Browser for SQLite lives inside the app, so trashing edupymac.app removes it too; see
+# edupymac.tools.sqlite.find_sqlite_browser(). Briefcase only re-signs Resources and
+# Frameworks, so in Contents/Helpers it keeps its notarized Developer ID signature.
+helpers="$app/Contents/Helpers"
+uv run python -c "import sys; from edupymac.tools.sqlite import install_sqlite_browser as i; i(sys.argv[1])" "$helpers"
+codesign --verify --deep --strict "$helpers/DB Browser for SQLite.app"
+
 "${BRIEFCASE[@]}" build macOS app --no-input
 "${BRIEFCASE[@]}" package macOS app --adhoc-sign --no-input
 ls -lh dist/*.dmg

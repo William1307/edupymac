@@ -35,6 +35,7 @@ def test_find_defaults_to_applications_folders(monkeypatch, tmp_path):
     (home / "Applications" / APP_NAME).mkdir(parents=True)
     monkeypatch.setattr(Path, "home", lambda: home)
     monkeypatch.setattr(sqlite, "SYSTEM_APPLICATIONS", tmp_path / "nothing")
+    monkeypatch.setattr(sqlite, "data_dir", lambda: tmp_path / "data")
     assert find_sqlite_browser() == home / "Applications" / APP_NAME
 
 
