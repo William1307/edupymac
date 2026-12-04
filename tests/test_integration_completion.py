@@ -13,6 +13,17 @@ def test_editors_get_tab_completion(window, qtbot):
     qtbot.waitUntil(lambda: "random.randint" in editor.text(), timeout=10000)
 
 
+def test_startup_module_pops_up_completions_while_typing(window, qtbot):
+    window.show()
+    window.open_startup_module()
+    editor = window.editor_tabs.current_editor()
+    editor.setFocus()
+    qtbot.keyClicks(editor, "prin")
+    popup = window.editor_completer.popup
+    qtbot.waitUntil(popup.isVisible, timeout=10000)
+    assert popup.current_completion().name == "print"
+
+
 def test_tab_still_indents_on_an_empty_line(window, qtbot):
     window.show()
     editor = window.editing.new_file("Python")
