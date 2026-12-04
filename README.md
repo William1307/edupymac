@@ -30,6 +30,18 @@ edupymac brings the same window to the Mac: the same layout, toolbar and French 
 running natively on Apple silicon. The menus sit in the Mac menu bar, and the theme
 follows macOS light and dark mode.
 
+## Pourquoi edupymac ?
+
+J'adore EduPython. Il est simple et facile à prendre en main, et pourtant il a tout ce
+qu'il faut pour apprendre Python : un éditeur clair, une console, un débogueur, et les
+bibliothèques du lycée déjà installées. On l'ouvre et on code, sans rien configurer.
+Mais il ne fonctionne que sous Windows. edupymac l'apporte aux Mac à puce Apple, en
+natif, pour que les élèves sur Mac aient le même outil que leur classe.
+
+*Why: I love EduPython for its simplicity. It is easy to use, yet it has everything
+needed to learn Python. It only runs on Windows, so edupymac brings it to Apple silicon
+Macs, natively.*
+
 ## Installation
 
 1. Download **`edupymac-<version>.dmg`** from the

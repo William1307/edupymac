@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import builtins
+import keyword
+
 from PyQt6.Qsci import QsciLexerPython, QsciScintilla
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QKeyEvent, QWheelEvent
@@ -35,7 +38,14 @@ _THEMES: dict[str, dict] = {
             _S.Decorator: "#dcdcaa",
             _S.Operator: "#d4d4d4",
             _S.UnclosedString: "#f44747",
+            _S.Identifier: "#9cdcfe",  # variables, also inside an f-string's {}
+            _S.HighlightedIdentifier: "#dcdcaa",  # builtins: print, input, len, range...
+            _S.DoubleQuotedFString: "#ce9178",
+            _S.SingleQuotedFString: "#ce9178",
+            _S.TripleSingleQuotedFString: "#ce9178",
+            _S.TripleDoubleQuotedFString: "#ce9178",
         },
+        "bad_brace": "#f44747",
     },
     "clair": {
         "paper": "#ffffff",
@@ -59,9 +69,33 @@ _THEMES: dict[str, dict] = {
             _S.Decorator: "#795e26",
             _S.Operator: "#1f1f1f",
             _S.UnclosedString: "#e51400",
+            _S.Identifier: "#001080",
+            _S.HighlightedIdentifier: "#795e26",
+            _S.DoubleQuotedFString: "#a31515",
+            _S.SingleQuotedFString: "#a31515",
+            _S.TripleSingleQuotedFString: "#a31515",
+            _S.TripleDoubleQuotedFString: "#a31515",
         },
+        "bad_brace": "#e51400",
     },
 }
+
+
+_KEYWORDS = " ".join(sorted({*keyword.kwlist, "match", "case", "self", "cls"}))
+_BUILTINS = " ".join(
+    sorted(n for n in dir(builtins) if not n.startswith("_") and n not in keyword.kwlist)
+)
+
+
+class _PythonLexer(QsciLexerPython):
+    """Python 3's keywords (QScintilla's list is Python 2's), and builtins as set 2."""
+
+    def keywords(self, keyword_set: int) -> str | None:
+        if keyword_set == 1:
+            return _KEYWORDS
+        if keyword_set == 2:
+            return _BUILTINS
+        return super().keywords(keyword_set)
 
 
 def comment_color(theme: str) -> str:
@@ -84,7 +118,7 @@ class CodeEditor(QsciScintilla):
         self.setUtf8(True)
         self.setEolMode(QsciScintilla.EolMode.EolUnix)
 
-        self._lexer = QsciLexerPython(self)
+        self._lexer = _PythonLexer(self)
         self._lexer.setIndentationWarning(QsciLexerPython.IndentationWarning.NoWarning)
         self.setLexer(self._lexer)
 
@@ -181,6 +215,8 @@ class CodeEditor(QsciScintilla):
         self.setEdgeColor(QColor(theme["edge"]))
         self.setMatchedBraceBackgroundColor(QColor(theme["selection"]))
         self.setMatchedBraceForegroundColor(text)
+        self.setUnmatchedBraceBackgroundColor(paper)
+        self.setUnmatchedBraceForegroundColor(QColor(theme["bad_brace"]))
 
     # ---- breakpoints ------------------------------------------------
     def toggle_breakpoint(self, line: int) -> None:

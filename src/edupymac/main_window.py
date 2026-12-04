@@ -760,6 +760,10 @@ class MainWindow(QMainWindow):
             f"À propos d'{APP_NAME}",
             f"<h3>{APP_NAME} {__version__}</h3>"
             "<p>Un environnement Python simple pour le lycée, pour macOS.</p>"
+            "<p><b>Pourquoi edupymac ?</b> J'adore EduPython : il est simple et facile à "
+            "prendre en main, et pourtant il a tout ce qu'il faut pour apprendre Python. "
+            "Mais il ne fonctionne que sous Windows. edupymac l'apporte aux Mac à puce "
+            "Apple, en natif, avec la même fenêtre et les mêmes outils.</p>"
             "<p>Inspiré d'<b>EduPython</b> (Vincent Maille) et de <b>PyScripter</b>. "
             "edupymac est un projet indépendant, sans lien avec ces logiciels.</p>"
             "<p>Icônes : jeu « Material » de PyScripter (licence MIT).</p>"
