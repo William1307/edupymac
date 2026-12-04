@@ -40,7 +40,6 @@ class JupyterServer(QObject):
         self._process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self._process.readyReadStandardOutput.connect(self._on_ready_read)
         self._process.finished.connect(self._on_finished)
-        self._process.errorOccurred.connect(self._on_error)
         self._running = False
         self._url_found = False
         self._log = ""
@@ -109,10 +108,6 @@ class JupyterServer(QObject):
         if self._running:
             self._running = False
             self.stopped.emit()
-
-    def _on_error(self, error: QProcess.ProcessError) -> None:
-        if error == QProcess.ProcessError.FailedToStart:
-            self._running = False
 
 
 class JupyterDialog(QDialog):
@@ -196,7 +191,6 @@ class JupyterDialog(QDialog):
             self._status.setText("Impossible de démarrer le serveur Jupyter.")
 
     def _on_started(self, url: str) -> None:
-        self._toggle_button.setText(_STOP_LABEL)
         self._status.setText(f"Serveur démarré : {url}")
         QDesktopServices.openUrl(QUrl(url))
 
@@ -204,9 +198,7 @@ class JupyterDialog(QDialog):
         self._refresh()
 
     def _install(self) -> None:
-        if self._installer.is_running():
-            return
-        self._install_button.setEnabled(False)
+        self._install_button.setEnabled(False)  # so it cannot be clicked while installing
         self._status.setText("Installation de notebook en cours…")
         self._installer.install(["notebook"])
 

@@ -226,12 +226,9 @@ class Runner:
             if frame is None:
                 exec(compiled, self._namespace)
             else:
-                # Paused: run in the frame being looked at, without tracing the console code.
-                sys.settrace(None)
-                try:
-                    exec(compiled, frame.f_globals, frame.f_locals)
-                finally:
-                    sys.settrace(self._bdb.trace_dispatch)
+                # Paused: run in the frame being looked at. This runs inside the debugger's
+                # trace callback, where CPython suspends tracing: the console code is not traced.
+                exec(compiled, frame.f_globals, frame.f_locals)
         except BaseException as exc:  # noqa: BLE001
             self._pending.clear()
             ok = self._report(exc)

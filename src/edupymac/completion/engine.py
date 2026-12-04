@@ -94,7 +94,7 @@ def _first_signature(completion) -> str:
 
 
 def _prefix_at(source: str, line: int, column: int) -> str:
-    # Split like jedi (\n, \r\n, \r only): str.splitlines also splits on \x0c,  ...
+    # Split like jedi (\n, \r\n, \r only): str.splitlines also splits on \x0c, \u2028...
     lines = _LINE_BREAK.split(source)
     if not 1 <= line <= len(lines):
         return ""
@@ -151,6 +151,7 @@ class CompletionEngine(QObject):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._thread = QThread()
+        self._last_id = 0
         self._worker = _Worker()
         self._worker.moveToThread(self._thread)
         self._complete_requested.connect(self._worker.do_complete)
@@ -160,6 +161,11 @@ class CompletionEngine(QObject):
         self._worker.completions_ready.connect(self.completions_ready)
         self._worker.signature_ready.connect(self.signature_ready)
         self._thread.start()
+
+    def next_id(self) -> int:
+        """Return a request id unique across every caller sharing this engine."""
+        self._last_id += 1
+        return self._last_id
 
     def request(
         self,

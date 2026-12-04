@@ -45,7 +45,6 @@ class ConsoleCompleter(QObject):
         self._details_ctx: tuple[str, int, int] | None = None
         self._pending_ctx: tuple[str, int, int] = ("", 1, 0)
         self._details_ids: dict[int, tuple[int, str]] = {}
-        self._details_counter = 0
         self.popup.details_requested.connect(self._on_details_requested)
         engine.details_ready.connect(self._on_details)
         engine.completions_ready.connect(self._on_completions)
@@ -137,7 +136,8 @@ class ConsoleCompleter(QObject):
         text, col, block = state
         imports = [h for h in console.history() if _is_import(h)]
         source = "\n".join([*imports, text])
-        self._latest_id += 1
+        # Shared engine: the other completer's replies must never match our ids.
+        self._latest_id = self._engine.next_id()
         self._pending = (block, col, auto_insert)
         self._pending_ctx = (source, len(imports) + 1, col)
         self._engine.request(self._latest_id, source, len(imports) + 1, col, None, self._namespace)
@@ -170,9 +170,9 @@ class ConsoleCompleter(QObject):
         if ctx is None:
             return
         source, line, col = ctx
-        self._details_counter += 1
-        self._details_ids[self._details_counter] = (self._latest_id, completion.name)
-        self._engine.request_details(self._details_counter, source, line, col, completion.name)
+        request_id = self._engine.next_id()
+        self._details_ids[request_id] = (self._latest_id, completion.name)
+        self._engine.request_details(request_id, source, line, col, completion.name)
 
     def _on_details(self, request_id: int, signature: str, docstring: str) -> None:
         # Ignore replies that belong to an earlier completion popup.
@@ -217,7 +217,7 @@ class ConsoleCompleter(QObject):
         if block != anchor[0] or col < anchor[1] or key in _NAVIGATION_KEYS:
             self.popup.close()
             return
-        if text and not _is_ident(text):
+        if text.isprintable() and text and not _is_ident(text):  # not Backspace's \x08
             self.popup.close()
             return
         prefix = line[anchor[1] : col]

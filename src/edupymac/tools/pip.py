@@ -70,10 +70,9 @@ class PipInstaller(QObject):
         if not self._running:
             return
         self._cancelled = True
-        if self._process.state() == QProcess.ProcessState.NotRunning:
-            self._finish(False)
-        else:
-            self._process.kill()
+        # ``finished`` (or ``errorOccurred`` for a start that fails) reports the cancel. Finishing
+        # here too emitted ``finished`` twice when cancel() ran from an ``output`` slot.
+        self._process.kill()
 
     def _emit(self, text: str) -> None:
         self._log += text

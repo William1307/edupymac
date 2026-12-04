@@ -37,7 +37,7 @@ def test_complete_extra_names_skips_duplicates_within_the_list():
     assert found.count("zz_a") == 1
 
 
-@pytest.mark.parametrize("separator", ["\x0c", "\x1c", " ", "\x85"])
+@pytest.mark.parametrize("separator", ["\x0c", "\x1c", "\u2028", "\x85"])
 def test_extra_names_use_jedi_lines_not_str_splitlines(separator):
     # jedi only splits on \n, \r\n and \r; str.splitlines also splits on these characters.
     source = f"x = '{separator}'\nab"

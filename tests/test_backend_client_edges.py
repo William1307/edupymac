@@ -151,3 +151,26 @@ def test_step_and_stop_together_end_the_run(qtbot, client, tmp_path):
 
     assert finish_after(qtbot, client, step_then_stop) is False
     qtbot.waitUntil(lambda: client.state == "ready", timeout=WAIT_MS)
+
+
+def test_debug_file_while_paused_sends_nothing(qtbot, client, tmp_path):
+    """Ignored unless ready: not even the watches go out (they would trigger a fresh pause)."""
+    path = script(tmp_path)
+    pause_after(qtbot, client, lambda: client.debug_file(path, {path: {5}}))
+    events = []
+    client.paused.connect(lambda e: events.append("paused"))
+    client.output.connect(lambda text, _stream: events.append(text))
+    client.debug_file(path, {path: {4}})
+    client.run_code("print('marqueur')")  # answered by output, then one fresh pause
+    qtbot.waitUntil(lambda: events[-1:] == ["paused"] and "marqueur" in events, timeout=WAIT_MS)
+    assert events.count("paused") == 1
+    assert events.index("marqueur") < events.index("paused")
+
+
+def test_stop_while_paused_arms_the_kill_fallback(qtbot, client, tmp_path):
+    path = script(tmp_path)
+    pause_after(qtbot, client, lambda: client.debug_file(path, {path: {5}}))
+    with qtbot.waitSignal(client.finished, timeout=WAIT_MS):
+        client.stop()
+        assert client._stop_timer.isActive()  # a runner that ignores debug_quit gets killed
+    assert not client._stop_timer.isActive()  # ``done`` disarms it
