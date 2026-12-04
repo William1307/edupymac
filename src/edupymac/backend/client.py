@@ -54,6 +54,8 @@ class PythonClient(QObject):
         super().__init__(parent)
         self._python = python or student_python()
         self._state = "inactive"
+        self.python_version = ""  # filled in by the runner's "ready" message
+        self.python_platform = ""
         self._process: QProcess | None = None
         self._server: QLocalServer | None = None
         self._socket: QLocalSocket | None = None
@@ -271,6 +273,9 @@ class PythonClient(QObject):
     def _dispatch(self, msg: dict) -> None:
         ev = msg.get("ev")
         if ev == "ready":
+            # The interpreter's sys.version and sys.platform, for the console banner.
+            self.python_version = msg.get("version", "")
+            self.python_platform = msg.get("platform", "")
             self._set_state("ready")
         elif ev == "output":
             self.output.emit(msg["text"], msg["stream"])

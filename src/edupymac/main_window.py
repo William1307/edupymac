@@ -103,7 +103,7 @@ TOOLBARS: tuple[tuple[str, str, tuple[str | None, ...]], ...] = (
         "main",
         "Barre principale",
         (
-            "new", "open", "save", "save_all", None, "print", None, "cut", "copy", "paste",
+            "new_module", "open", "save", "save_all", None, "print", None, "cut", "copy", "paste",
             None, "undo", "redo", None, "find", "find_next", "replace", "find_in_files",
             "find_results", None, "about",
         ),
@@ -129,7 +129,7 @@ TOOLBARS: tuple[tuple[str, str, tuple[str | None, ...]], ...] = (
 )  # fmt: skip
 # Action id -> SVG icon in resources/icons (EduPython's own icon for each button).
 ICONS: dict[str, str] = {
-    "new": "PythonScript",
+    "new_module": "PythonScript",
     "open": "FileOpen",
     "save": "Save",
     "save_all": "SaveAll",
@@ -292,17 +292,11 @@ class MainWindow(QMainWindow):
     # --- construction --------------------------------------------------
     def _build_central(self) -> None:
         self.central = QStackedWidget(self)
-        welcome = QLabel(
-            "<h2>Bienvenue dans edupymac</h2>"
-            "<p>Un environnement Python simple pour apprendre à programmer.</p>"
-            "<p><b>Fichier → Nouveau fichier…</b> (⌘N) ou <b>Ouvrir…</b> (⌘O)</p>"
-        )
-        welcome.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # With every document closed EduPython shows an empty editor area.
+        welcome = QLabel()
         welcome.setObjectName("welcome")
-        # Paint with the Base/Text colours so it stays readable in both themes.
         welcome.setAutoFillBackground(True)
         welcome.setBackgroundRole(QPalette.ColorRole.Base)
-        welcome.setForegroundRole(QPalette.ColorRole.Text)
         self.welcome = welcome
         self.editor_tabs = EditorTabs(self, confirm_discard=self._confirm_discard)
         self.editor_tabs.setObjectName("editor_tabs")
@@ -311,6 +305,11 @@ class MainWindow(QMainWindow):
         self.central.addWidget(self.editor_tabs)
         self.editor_tabs.current_editor_changed.connect(self._update_central)
         self.setCentralWidget(self.central)
+
+    def open_startup_module(self) -> None:
+        """EduPython starts on an empty ``module1``, ready to type in."""
+        editor = self.editing.new_file("Python")
+        editor.setModified(False)  # quitting without typing anything asks nothing
 
     def _build_tab_corner(self) -> None:
         """EduPython's buttons right of the editor tabs: list, previous, next, close."""

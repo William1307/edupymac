@@ -156,7 +156,7 @@ class Runner:
         sys.dont_write_bytecode = True
         self._install_io()
         threading.Thread(target=self._read_loop, daemon=True).start()
-        self.send({"ev": "ready"})
+        self.send({"ev": "ready", "version": sys.version, "platform": sys.platform})
         while True:
             try:
                 msg = self._commands.get()

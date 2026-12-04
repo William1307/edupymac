@@ -31,6 +31,7 @@ class RunController(QObject):
         self._flush_timer.setInterval(OUTPUT_FLUSH_MS)
         self._flush_timer.timeout.connect(self.flush_output)
         self._started = False
+        self._banner_shown = False
         self._state = "inactive"
 
         c = window.commands
@@ -144,6 +145,14 @@ class RunController(QObject):
         self.flush_output()
         self.announce_restart()
 
+    def banner(self) -> str:
+        """EduPython's console greeting, with the interpreter's own version."""
+        version = " ".join(self.client.python_version.split())
+        return (
+            f"*** Python {version} on {self.client.python_platform}. ***\n"
+            "*** Distant Python engine is active ***\n"
+        )
+
     def announce_restart(self) -> None:
         self.flush_output()
         self.w.variables.clear_variables()
@@ -200,6 +209,9 @@ class RunController(QObject):
         elif state == "ready":
             bar.showMessage("Prêt", 3000)
             if previous in ("inactive", "error"):  # a new interpreter is up
+                if not self._banner_shown and self.client.python_version:
+                    self._banner_shown = True
+                    self.console.append_output(self.banner())
                 self.console.show_prompt()
         elif state == "error":
             bar.showMessage("L'interpréteur s'est arrêté.")

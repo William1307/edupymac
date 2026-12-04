@@ -44,7 +44,8 @@ def test_edupython_shortcuts_come_first(window):
     assert shortcut_strings(c["run_selection"])[0] == "Ctrl+F7"
     assert shortcut_strings(c["stop"]) == ["Ctrl+F2", "Ctrl+."]
     assert shortcut_strings(c["sqlite_browser"]) == ["Ctrl+B"]
-    assert QKeySequence(QKeySequence.StandardKey.New).toString() in shortcut_strings(c["new"])
+    new = QKeySequence(QKeySequence.StandardKey.New).toString()
+    assert new in shortcut_strings(c["new_module"])  # Ctrl+N: a module at once, as PyScripter
 
 
 def test_mac_app_menu_roles(window):
@@ -100,6 +101,7 @@ def test_toolbar_has_search_box(window):
 # Usable with no document open and before the interpreter has started.
 ALWAYS_ENABLED = {
     "new",
+    "new_module",
     "open",
     "undo",
     "redo",
