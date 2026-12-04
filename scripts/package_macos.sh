@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-STUDENT_PACKAGES=(lycee numpy matplotlib)
+STUDENT_PACKAGES=(lycee numpy matplotlib scipy sympy pandas pillow)
 BRIEFCASE=(uvx --python 3.13 briefcase)
 
 rm -rf build/edupymac
@@ -24,7 +24,7 @@ rm -f "$student"/lib/python3.13/EXTERNALLY-MANAGED  # let the app's pip install 
 "$student/bin/python3" -m ensurepip --upgrade >/dev/null
 "$student/bin/python3" -m pip install --no-cache-dir --no-warn-script-location \
   "${STUDENT_PACKAGES[@]}"
-"$student/bin/python3" -c "import tkinter, turtle, lycee, numpy, matplotlib"
+"$student/bin/python3" -c "import tkinter, turtle, lycee, numpy, matplotlib, scipy, sympy, pandas, PIL"
 
 "${BRIEFCASE[@]}" build macOS app --no-input
 "${BRIEFCASE[@]}" package macOS app --adhoc-sign --no-input

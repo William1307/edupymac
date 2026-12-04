@@ -4,8 +4,8 @@ A simple, education-first Python IDE for macOS, inspired by
 [EduPython](http://edupython.free.fr/). EduPython is only available on Windows.
 
 edupymac copies EduPython's layout and its French menus, while behaving like a normal
-Mac app. It will ship with the libraries lycée students use: `lycee`, numpy, scipy,
-matplotlib, sympy, pillow, opencv and Jupyter.
+Mac app. It ships with the libraries lycée students use most: `lycee`, numpy, matplotlib,
+scipy, sympy, pandas and Pillow. Jupyter and others install from the Outils menu.
 
 > edupymac is an independent project. It is not affiliated with EduPython
 > (Vincent Maille) or PyScripter, whose ideas inspired it.
@@ -42,7 +42,8 @@ scripts/package_macos.sh    # → dist/edupymac-<version>.dmg
 
 The script builds the app with [Briefcase](https://briefcase.readthedocs.io/). Students' programs
 run on a second, standalone Python bundled in the app, because Briefcase's Python has no tkinter
-(turtle). That interpreter comes with `lycee`, `numpy` and `matplotlib`.
+(turtle). That interpreter comes with `lycee`, numpy, matplotlib, scipy, sympy, pandas and Pillow;
+students add others with Outils → Installation d'un nouveau module.
 
 The app is ad-hoc signed and runs on Apple Silicon Macs only. The first time, open it with
 right-click → **Ouvrir**.
