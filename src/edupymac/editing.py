@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog
 from edupymac import APP_NAME, templates
 from edupymac.editor import CodeEditor
 from edupymac.theme import resolve
+from edupymac.tools import FindInFilesDialog, search_files
 
 if TYPE_CHECKING:
     from edupymac.main_window import MainWindow
@@ -38,6 +39,10 @@ DOCUMENT_ACTIONS = (
     "goto_line",
     "toggle_breakpoint",
     "clear_breakpoints",
+    "add_watch",
+    "check_syntax",
+    "next_editor",
+    "previous_editor",
 )
 
 
@@ -77,6 +82,12 @@ class EditingController(QObject):
             "find_next": lambda: self.find(forward=True),
             "find_previous": lambda: self.find(forward=False),
             "replace": self.replace_dialog,
+            "find_in_files": self.find_in_files_dialog,
+            "check_syntax": self.check_syntax,
+            "add_watch": self.add_watch,
+            "next_editor": lambda: self._step_tab(1),
+            "previous_editor": lambda: self._step_tab(-1),
+            "find_results": self.show_find_results,
             "goto_line": self.goto_line_dialog,
             "toggle_breakpoint": self.toggle_breakpoint,
             "clear_breakpoints": lambda: self._with_editor(CodeEditor.clear_breakpoints),
@@ -266,6 +277,68 @@ class EditingController(QObject):
         self.w.statusBar().showMessage(f"{count} remplacement(s)", 4000)
 
     # ---- outline, status bar, title ------------------------------------
+    def find_in_files_dialog(self) -> None:
+        """Rechercher dans les fichiers: list every matching line in the Messages panel."""
+        path = self.current_path()
+        folder = path.parent if path is not None else self.w.file_explorer.root()
+        editor = self.tabs.current_editor()
+        text = editor.selectedText() if editor is not None else ""
+        dialog = FindInFilesDialog(str(folder), text, self.w)
+        if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.text():
+            return
+        results = search_files(
+            dialog.folder(),
+            dialog.text(),
+            case_sensitive=dialog.case_sensitive(),
+            pattern=dialog.pattern(),
+        )
+        messages = self.w.messages
+        messages.clear_messages()
+        for file, line, line_text in results:
+            messages.add_message(line_text.strip(), file, line)
+        if not results:
+            messages.add_message(f"Aucun résultat pour « {dialog.text()} ».")
+        self.show_find_results()
+
+    def check_syntax(self) -> bool:
+        """Vérifier la syntaxe: compile the document; list a syntax error in Messages."""
+        editor = self.tabs.current_editor()
+        if editor is None:
+            return False
+        name = self.w.running.run_name(editor)
+        self.w.messages.clear_messages()
+        try:
+            compile(editor.text(), name, "exec")
+        except (SyntaxError, ValueError) as exc:  # ValueError: a null byte in the source
+            line = getattr(exc, "lineno", None) or 1
+            message = getattr(exc, "msg", None) or str(exc)
+            self.w.messages.add_message(f"{type(exc).__name__}: {message}", name, line)
+            editor.go_to_line(line)
+            self.show_find_results()
+            return False
+        self.w.statusBar().showMessage("Syntaxe correcte", 4000)
+        return True
+
+    def add_watch(self) -> None:
+        """Watch the selection, or the word under the cursor, in the Surveillances panel."""
+        editor = self.tabs.current_editor()
+        if editor is None:
+            return
+        text = editor.selectedText() or editor.wordAtLineIndex(*editor.getCursorPosition())
+        self.w.watches.add_expression(text)
+        self.w.docks["watches"].show()
+        self.w.docks["watches"].raise_()
+
+    def _step_tab(self, step: int) -> None:
+        if self.tabs.count():
+            self.tabs.setCurrentIndex((self.tabs.currentIndex() + step) % self.tabs.count())
+
+    def show_find_results(self) -> None:
+        """Résultats de la recherche: bring the Messages panel to the front."""
+        dock = self.w.docks["messages"]
+        dock.show()
+        dock.raise_()
+
     def _on_text_changed(self, editor: CodeEditor) -> None:
         if editor is self.tabs.current_editor():
             self._outline_timer.start()

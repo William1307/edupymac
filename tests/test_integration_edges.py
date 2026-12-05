@@ -145,7 +145,7 @@ def test_step_actions_follow_the_state(live_window, qtbot, tmp_path):
     assert all(
         commands[a].isEnabled() for a in ("step_into", "step_over", "step_out", "run_to_cursor")
     )
-    assert commands["run_selection"].isEnabled() and not commands["run"].isEnabled()
+    assert commands["run_selection"].isEnabled() and commands["run"].isEnabled()  # asks to stop
     assert commands["stop"].isEnabled()
     assert live_window.status_engine.property("state") == "paused"
     _finish(live_window, qtbot, live_window.debugging.debug_or_continue)
@@ -268,11 +268,3 @@ def test_console_line_while_paused_runs_in_the_paused_program(live_window, qtbot
     assert event["line"] == 2
     live_window.running.flush_output()
     assert "42" in live_window.console.toPlainText()
-
-
-def test_run_is_refused_while_paused_with_a_french_message(live_window, qtbot, tmp_path):
-    editor = _open(live_window, tmp_path, "a = 1\nb = 2\n")
-    editor.toggle_breakpoint(1)
-    _pause(live_window, qtbot, live_window.debugging.debug_or_continue)
-    assert live_window.running.run_current_file() is False
-    assert "débogage est en pause" in live_window.statusBar().currentMessage()

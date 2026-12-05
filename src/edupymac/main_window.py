@@ -36,7 +36,6 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPlainTextEdit,
     QStackedWidget,
     QStyle,
     QStyleOptionToolButton,
@@ -51,9 +50,9 @@ from edupymac import APP_NAME, __version__, icons, theme
 from edupymac.actions import MENUS, ActionSpec, MenuItem, SubMenuSpec
 from edupymac.completion import CompletionEngine, ConsoleCompleter, EditorCompleter
 from edupymac.console import ConsoleWidget
-from edupymac.debugview import CallStackPanel, WatchesPanel
+from edupymac.debugview import BreakpointsPanel, CallStackPanel, WatchesPanel
 from edupymac.editor import EditorTabs, comment_color
-from edupymac.panels import FileExplorer, OutlinePanel, VariablesPanel
+from edupymac.panels import FileExplorer, MessagesPanel, OutlinePanel, VariablesPanel
 from edupymac.projects import ProjectExplorer
 from edupymac.settings import DEFAULT_FONT_SIZE, Settings
 from edupymac.tools import OutputPanel
@@ -71,7 +70,6 @@ class DockSpec:
     name: str
     title: str
     icon: str
-    placeholder: str = ""
     autohide: bool = False  # starts folded into the left strip
 
 
@@ -83,19 +81,9 @@ DOCKS: tuple[DockSpec, ...] = (
     DockSpec("callstack", "Pile d'appels", "CallStack"),
     DockSpec("variables", "Variables", "VariablesWin"),
     DockSpec("watches", "Surveillances", "WatchesWin"),
-    DockSpec(
-        "breakpoints",
-        "Points d'arrêts",
-        "BreakpointsWin",
-        "Les points d'arrêt (F5 sur une ligne) apparaîtront ici.",
-    ),
+    DockSpec("breakpoints", "Points d'arrêts", "BreakpointsWin"),
     DockSpec("output", "Sorties", "CmdOuputWin"),
-    DockSpec(
-        "messages",
-        "Messages",
-        "MessagesWin",
-        "Les messages d'erreur et de recherche apparaîtront ici.",
-    ),
+    DockSpec("messages", "Messages", "MessagesWin"),
     DockSpec("console", "Console Python", "Python"),
 )
 BOTTOM_DOCKS = tuple(spec.name for spec in DOCKS if not spec.autohide)
@@ -178,7 +166,7 @@ ICONS: dict[str, str] = {
     "help_lycee": "HelpBlue",
 }
 # Buttons whose feature is not built yet: shown disabled, as EduPython shows them.
-PENDING = frozenset({"find_in_files", "find_results", "browse_back", "browse_forward", "pause"})
+PENDING = frozenset({"browse_back", "browse_forward", "pause"})
 
 ENGINE_COLOURS = {
     "inactive": "#8e8e93",
@@ -359,14 +347,7 @@ class MainWindow(QMainWindow):
     def _make_dock(self, spec: DockSpec) -> QDockWidget:
         dock = QDockWidget(spec.title, self)
         dock.setObjectName(f"dock_{spec.name}")
-        content = self._panel_widget(spec.name)
-        if content is None:  # panels that arrive in later phases
-            placeholder = QPlainTextEdit(dock)
-            placeholder.setReadOnly(True)
-            placeholder.setPlaceholderText(spec.placeholder)
-            placeholder.setObjectName(f"{spec.name}_placeholder")
-            content = placeholder
-        dock.setWidget(content)
+        dock.setWidget(self._panel_widget(spec.name))
         dock.setTitleBarWidget(self._title_bar(spec, dock))
         for signal in (dock.dockLocationChanged, dock.visibilityChanged, dock.topLevelChanged):
             signal.connect(self._schedule_tab_icons)
@@ -395,7 +376,7 @@ class MainWindow(QMainWindow):
             layout.addWidget(button)
         return bar
 
-    def _panel_widget(self, name: str) -> QWidget | None:
+    def _panel_widget(self, name: str) -> QWidget:
         if name == "files":
             self.file_explorer = FileExplorer()
             return self.file_explorer
@@ -420,7 +401,13 @@ class MainWindow(QMainWindow):
         if name == "output":
             self.output_panel = OutputPanel()
             return self.output_panel
-        return None
+        if name == "breakpoints":
+            self.breakpoints = BreakpointsPanel()
+            return self.breakpoints
+        if name == "messages":
+            self.messages = MessagesPanel()
+            return self.messages
+        raise ValueError(f"no panel named {name!r}")
 
     def _build_docks(self) -> None:
         for spec in DOCKS:

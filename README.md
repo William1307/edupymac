@@ -61,7 +61,7 @@ rien d'autre à installer.
   avec les panneaux Pile d'appels, Variables et Surveillances. Le programme peut être exécuté même avant d'être enregistré.
 - **Une console Python** : historique, complétion et emplacements d'erreur cliquables.
 - **Des bibliothèques prêtes pour le lycée** : `lycee`, numpy, matplotlib, scipy, sympy, pandas, Pillow,
-  tkinter et turtle. Ajoutez d'autres modules depuis Outils → Installation d'un nouveau module.
+  scikit-learn, OpenCV, pygame, folium, PyOpenGL, pyserial, MySQL Connector, tkinter et turtle. Ajoutez d'autres modules depuis Outils → Installation d'un nouveau module.
 - **Outils** : DB Browser for SQLite et Jupyter, depuis le menu Outils.
 - **Apprentissage** : programmes d'exemple et aide pour le module `lycee`.
 

@@ -9,7 +9,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-STUDENT_PACKAGES=(lycee numpy matplotlib scipy sympy pandas pillow)
+STUDENT_PACKAGES=(lycee numpy matplotlib scipy sympy pandas pillow
+  pygame scikit-learn folium pyserial mysql-connector-python opencv-python pyopengl)
 BRIEFCASE=(uvx --python 3.13 briefcase)
 
 rm -rf build/edupymac
@@ -25,7 +26,8 @@ rm -f "$student"/lib/python3.13/EXTERNALLY-MANAGED  # let the app's pip install 
 "$student/bin/python3" -m ensurepip --upgrade >/dev/null
 "$student/bin/python3" -m pip install --no-cache-dir --no-warn-script-location \
   "${STUDENT_PACKAGES[@]}"
-"$student/bin/python3" -c "import tkinter, turtle, lycee, numpy, matplotlib, scipy, sympy, pandas, PIL"
+"$student/bin/python3" -c "import tkinter, turtle, lycee, numpy, matplotlib, scipy, sympy, pandas, PIL,\
+  pygame, sklearn, folium, serial, mysql.connector, cv2, OpenGL"
 
 # DB Browser for SQLite lives inside the app, so trashing edupymac.app removes it too; see
 # edupymac.tools.sqlite.find_sqlite_browser(). Briefcase only re-signs Resources and

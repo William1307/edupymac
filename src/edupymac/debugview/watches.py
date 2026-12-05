@@ -72,8 +72,12 @@ class WatchesPanel(QWidget):
             self._tree.topLevelItem(i).setText(1, "")
 
     def _add(self) -> None:
-        text = self._edit.text().strip()
+        self.add_expression(self._edit.text())
         self._edit.clear()
+
+    def add_expression(self, text: str) -> None:
+        """Watch ``text``, unless it is blank or already watched."""
+        text = text.strip()
         if not text or text in self.expressions():
             return
         QTreeWidgetItem(self._tree, [text, ""])

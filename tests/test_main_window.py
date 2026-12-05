@@ -116,6 +116,8 @@ ALWAYS_ENABLED = {
     "paste",
     "select_all",
     "find",
+    "find_in_files",
+    "find_results",
     "quit",
     "zoom_in",
     "zoom_out",
