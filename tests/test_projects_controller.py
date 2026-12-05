@@ -9,7 +9,7 @@ def test_projet_menu_items_are_edupythons(window):
     texts = [a.text().replace("&", "") for a in window.menus["project"].actions()]
     assert [t for t in texts if t] == [
         "Nouveau projet",
-        "Ouvrir un projet...",
+        "Ouvrir un projet",
         "Projets Récents",
         "Sauvegarder le projet",
         "Sauvegarder le projet sous...",

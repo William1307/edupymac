@@ -79,12 +79,12 @@ MENUS: tuple[MenuSpec, ...] = (
         "&Edition",  # spelled without accent, as in EduPython
         (
             ActionSpec("undo", "&Annuler", (SK.Undo,), tip="Annuler"),
-            ActionSpec("redo", "&Rétablir", (SK.Redo,), tip="Rétablir"),
+            ActionSpec("redo", "&Refaire", (SK.Redo,), tip="Rétablir"),
             SEPARATOR,
             ActionSpec("cut", "Co&uper", (SK.Cut,), tip="Couper"),
             ActionSpec("copy", "&Copier", (SK.Copy,), tip="Copier"),
             ActionSpec("paste", "C&oller", (SK.Paste,), tip="Coller"),
-            ActionSpec("select_all", "&Tout sélectionner", (SK.SelectAll,)),
+            ActionSpec("select_all", "&Tout Sélectionner", (SK.SelectAll,)),
             SEPARATOR,
             ActionSpec(
                 "toggle_comment",
@@ -101,12 +101,16 @@ MENUS: tuple[MenuSpec, ...] = (
         "search",
         "&Rechercher",
         (
-            ActionSpec("find", "&Rechercher…", (SK.Find,), tip="Rechercher"),
+            ActionSpec("find", "&Rechercher:", (SK.Find,), tip="Rechercher"),
             ActionSpec(
-                "find_next", "Rechercher le &suivant", (SK.FindNext,), tip="Rechercher le Suivant"
+                "find_next",
+                "Rechercher le &Suivant",
+                (SK.FindNext,),
+                tip="Rechercher le Suivant",
             ),
-            ActionSpec("find_previous", "Rechercher le &précédent", (SK.FindPrevious,)),
-            ActionSpec("replace", "R&emplacer…", ("Ctrl+Alt+F",), tip="Remplacer"),
+            ActionSpec("find_previous", "Rechercher le &Précédent", (SK.FindPrevious,)),
+            # EduPython's Ctrl+H would be Cmd+H, which hides the app on macOS.
+            ActionSpec("replace", "R&emplacer", ("Ctrl+Alt+F",), tip="Remplacer"),
             ActionSpec(
                 "find_in_files",
                 "Rechercher dans les f&ichiers…",
@@ -133,15 +137,19 @@ MENUS: tuple[MenuSpec, ...] = (
         "view",
         "&Affichage",
         (
+            # EduPython's Ctrl+Tab would be Cmd+Tab (the app switcher): Control+Tab here.
+            ActionSpec("next_editor", "Editeur &Suivant", ("Meta+Tab",)),
+            ActionSpec("previous_editor", "Editeur &Précédent", ("Meta+Shift+Tab",)),
+            SEPARATOR,
             ActionSpec(
                 "zoom_in",
-                "&Agrandir le texte",
+                "&Zoom +",
                 (SK.ZoomIn, "Ctrl+="),
                 tip="Augmenter la taille de police de l'éditeur",
             ),
             ActionSpec(
                 "zoom_out",
-                "&Réduire le texte",
+                "Zoom &-",
                 (SK.ZoomOut,),
                 tip="Diminuer la taille de police de l'éditeur",
             ),
@@ -179,7 +187,7 @@ MENUS: tuple[MenuSpec, ...] = (
         "&Projet",
         (
             ActionSpec("new_project", "&Nouveau projet", tip="Démarrer un nouveau projet"),
-            ActionSpec("open_project", "&Ouvrir un projet...", tip="Ouvrir un projet"),
+            ActionSpec("open_project", "&Ouvrir un projet", tip="Ouvrir un projet"),
             SubMenuSpec("recent_projects", "&Projets Récents"),
             SEPARATOR,
             ActionSpec("save_project", "&Sauvegarder le projet", tip="Sauvegarder le projet"),
@@ -204,6 +212,8 @@ MENUS: tuple[MenuSpec, ...] = (
         "run",
         "E&xécuter",
         (
+            ActionSpec("check_syntax", "&Vérifier la syntaxe", tip="Vérifier la syntaxe"),
+            SEPARATOR,
             ActionSpec("run", "&Exécuter", ("Ctrl+F9", "Ctrl+R"), tip="Exécuter"),
             ActionSpec(
                 "run_selection",
@@ -215,7 +225,7 @@ MENUS: tuple[MenuSpec, ...] = (
             ActionSpec("restart", "&Réinitialiser l'interpréteur", ("Ctrl+Shift+R",)),
             ActionSpec("python_versions", "&Versions du Python", tip="Versions du Python"),
             SEPARATOR,
-            ActionSpec("debug", "&Déboguer", ("F9",), tip="Déboguer"),
+            ActionSpec("debug", "&Débugger", ("F9",), tip="Déboguer"),
             ActionSpec(
                 "run_to_cursor",
                 "Exécuter jusqu'au &curseur",
@@ -223,17 +233,20 @@ MENUS: tuple[MenuSpec, ...] = (
                 tip="Exécuter jusqu'au curseur",
             ),
             ActionSpec(
-                "step_into", "Pas à pas &détaillé", ("F7",), tip="Avancer dans la sous-routine"
+                "step_into",
+                "&Aller à l'étape suivante",
+                ("F7",),
+                tip="Avancer dans la sous-routine",
             ),
             ActionSpec(
                 "step_over",
-                "Pas à pas &principal",
+                "&Sauter l'étape suivante",
                 ("F8",),
                 tip="Avancer au prochain appel de fonction",
             ),
             ActionSpec(
                 "step_out",
-                "Sortir de la &fonction",
+                "&Etape Suivante",
                 ("Shift+F8",),
                 tip="Avancer pour sortir de la sous-routine",
             ),
@@ -241,14 +254,19 @@ MENUS: tuple[MenuSpec, ...] = (
             SEPARATOR,
             ActionSpec(
                 "toggle_breakpoint",
-                "&Basculer le point d'arrêt",
+                "A&ttacher en point d'arrêt",
                 ("F5",),
                 tip="Activer/Désactiver le point d'arrêt",
             ),
             ActionSpec(
                 "clear_breakpoints",
-                "&Effacer tous les points d'arrêt",
+                "&Effacer tous les points d'arrêts",
                 tip="Effacer tous les points d'arrêt",
+            ),
+            ActionSpec(
+                "add_watch",
+                "Ajouter un point de s&urveillance à la position du curseur",
+                tip="Ajouter un point de surveillance à la position du curseur",
             ),
         ),
     ),
@@ -269,7 +287,7 @@ MENUS: tuple[MenuSpec, ...] = (
         "Ai&de",
         (
             ActionSpec("help_lycee", "Aide du module &lycee", tip="Aide"),
-            ActionSpec("help_python", "Documentation &Python"),
+            ActionSpec("help_python", "&Manuel Python"),
             SubMenuSpec("examples", "&Exemples"),
             SEPARATOR,
             ActionSpec("about", "À &propos d'edupymac", role=R.AboutRole, tip="À propos de"),

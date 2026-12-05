@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QTimer
-from PyQt6.QtWidgets import QInputDialog, QLineEdit
+from PyQt6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
 
 from edupymac.backend import PythonClient
 
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from edupymac.main_window import MainWindow
 
 RESTART_MESSAGE = "*** Console de processus distant Réinitialisée ***"
+STOP_QUESTION = "Un programme est en cours d'exécution. Voulez-vous l'arrêter ?"
 OUTPUT_FLUSH_MS = 30  # batch print() floods so the console stays responsive
 
 
@@ -32,6 +34,7 @@ class RunController(QObject):
         self._started = False
         self._banner_shown = False
         self._state = "inactive"
+        self._run_after_stop = False
 
         c = window.commands
         for action_id, slot in {
@@ -54,6 +57,7 @@ class RunController(QObject):
         cl.restarted.connect(self._on_restarted)
 
         self.console.submitted.connect(self._on_console_line)
+        window.messages.location_activated.connect(self.open_location)
         self.console.location_activated.connect(self.open_location)
         self._on_state_changed(cl.state)
 
@@ -91,7 +95,15 @@ class RunController(QObject):
         return self.run_name(editor), editor.text()
 
     def run_current_file(self) -> bool:
-        """Run the current document's text as a script, without saving it."""
+        """Run the current document's text as a script, without saving it.
+
+        While a program runs, EduPython asks whether to stop it, then runs once it has stopped.
+        """
+        if self.client.state in ("busy", "paused"):
+            if self.ask_stop():
+                self._run_after_stop = True
+                self.client.stop()
+            return False
         target = self.run_target(self.w.editor_tabs.current_editor())
         if target is None:
             return False
@@ -113,12 +125,21 @@ class RunController(QObject):
         self.client.run_code(code)
         return True
 
+    def ask_stop(self) -> bool:
+        """Ask "stop the running program?"; True if the user says yes."""
+        answer = QMessageBox.question(
+            self.w,
+            "edupymac",
+            STOP_QUESTION,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def _ready(self, allow_paused: bool = False) -> bool:
         if self.client.state == "ready" or (allow_paused and self.client.state == "paused"):
             return True
         message = {
             "busy": "Un programme est déjà en cours d'exécution.",
-            "paused": "Le débogage est en pause : continuez (F9) ou arrêtez-le (⌃F2).",
             "error": "L'interpréteur s'est arrêté : utilisez Exécuter → Réinitialiser.",
         }.get(self.client.state, "L'interpréteur démarre…")
         self.w.statusBar().showMessage(message, 4000)
@@ -140,7 +161,28 @@ class RunController(QObject):
         self.console.show_prompt()
 
     def _on_exception(self, event: dict) -> None:
+        """Print the traceback, list the error in Messages and put the cursor on its line."""
         self._on_output(event.get("text", ""), "stderr")
+        summary = f"{event.get('type', 'Erreur')}: {event.get('message', '')}"
+        for frame in reversed(event.get("frames") or []):
+            editor = self.open_editor(frame["file"])
+            if editor is not None:
+                self.w.messages.add_message(summary, frame["file"], frame["line"])
+                self.w.editor_tabs.setCurrentWidget(editor)
+                editor.go_to_line(frame["line"])
+                return
+        self.w.messages.add_message(summary)
+
+    def open_editor(self, name: str):
+        """The open tab for a runner file name (a path or ``"<module1>"``), without opening one."""
+        tabs = self.w.editor_tabs
+        for editor in tabs.editors():
+            path = tabs.path_of(editor)
+            if self.run_name(editor) == name or (
+                path is not None and os.path.realpath(path) == os.path.realpath(name)
+            ):
+                return editor
+        return None
 
     def _on_restarted(self) -> None:
         """The process ignored Stop and was killed: say so and give the prompt back."""
@@ -158,6 +200,7 @@ class RunController(QObject):
     def announce_restart(self) -> None:
         self.flush_output()
         self.w.variables.clear_variables()
+        self.w.messages.clear_messages()
         self.console.print_info(RESTART_MESSAGE)
 
     def _on_input_requested(self, prompt: str) -> None:
@@ -210,7 +253,7 @@ class RunController(QObject):
         previous, self._state = self._state, state
         self.w.set_engine_state(state)
         c = self.w.commands
-        c["run"].setEnabled(state == "ready")
+        c["run"].setEnabled(state in ("ready", "busy", "paused"))  # busy: asks to stop first
         c["run_selection"].setEnabled(state in ("ready", "paused"))
         c["stop"].setEnabled(state in ("busy", "paused"))
         c["restart"].setEnabled(self._started)
@@ -225,5 +268,9 @@ class RunController(QObject):
                     self._banner_shown = True
                     self.console.append_output(self.banner(), "banner")
                 self.console.show_prompt()
+            if self._run_after_stop:
+                self._run_after_stop = False
+                QTimer.singleShot(0, self.run_current_file)
         elif state == "error":
+            self._run_after_stop = False
             bar.showMessage("L'interpréteur s'est arrêté.")

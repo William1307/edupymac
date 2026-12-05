@@ -43,6 +43,8 @@ class DebugController(QObject):
         window.callstack.frame_activated.connect(self.running.open_location)
         window.watches.expressions_changed.connect(self.client.set_watches)
         window.editor_tabs.current_editor_changed.connect(self._wire_editor)
+        window.editor_tabs.current_editor_changed.connect(self.refresh_breakpoints)
+        window.breakpoints.location_activated.connect(self.running.open_location)
         self._on_state_changed(self.client.state)
 
     # ---- commands ---------------------------------------------------
@@ -87,7 +89,12 @@ class DebugController(QObject):
         editor.setProperty("edupymac_debug_wired", True)
         editor.breakpoints_changed.connect(lambda e=editor: self._send_breakpoints(e))
 
+    def refresh_breakpoints(self, *_args) -> None:
+        """Show every open document's breakpoints in the Points d'arrêts panel."""
+        self.w.breakpoints.set_breakpoints(self.all_breakpoints())
+
     def _send_breakpoints(self, editor: CodeEditor) -> None:
+        self.refresh_breakpoints()
         if self.client.state in ("busy", "paused", "ready"):
             self.client.set_breakpoints(self.breakpoint_key(editor), set(editor.breakpoints()))
 

@@ -109,8 +109,41 @@ are in `docs/edupython/local/examples/`, with `examples.json` (code → French t
 are the source for the **Exemples** menu. Licence ❓: ask the authors before
 redistributing them publicly.
 
+## Menu items seen on 2026-12-05 ✅
+Screenshots of EduPython 3 in a Windows VM, every menu but Fichier.
+- **Edition**: Annuler Ctrl+Z, Refaire Shift+Ctrl+Z · Couper, Copier, Coller, Supprimer,
+  Tout Sélectionner Ctrl+A · Lecture seule · Code Source ▸ · Paramètres ▸, Insérer un
+  modèle Ctrl+J · Format de fichier ▸
+- **Rechercher**: Rechercher: Ctrl+F, Rechercher le Suivant F3, Rechercher le Précédent
+  Shift+F3, Remplacer Ctrl+H, Mettre en surbrillance le texte recherché Shift+Ctrl+H ·
+  Rechercher (in files) Shift+Ctrl+F · Aller à la ligne... Alt+G, Aller à l'Erreur de
+  syntaxe Shift+Ctrl+E, Aller à la position du débugger · Rechercher une Fonction Ctrl+G,
+  Rechercher la référence suivante/précédente Ctrl+Alt+Down/Up, Accolade,Crochet
+  correspondant · Rechercher la définition Alt+D, Rechercher les références
+- **Affichage**: Editeur Suivant Ctrl+Tab, Editeur Précédent Shift+Ctrl+Tab, Séparer
+  l'éditeur ▸, Séparer l'espace de travail ▸ · Zoom +, Zoom - · Barres d'outils ▸, Barre
+  d'états · Fenêtre de l'IDE ▸, Fenêtre de Débuggage ▸, Explorer ▸ · Syntaxe ▸ ·
+  Langage (Language) ▸, Mise en page ▸, Styles...
+- **Projet**: Nouveau projet, Ouvrir un projet, Projets Récents ▸ · Sauvegarder le projet,
+  Sauvegarder le projet sous... · Explorateur de projets Ctrl+Alt+P
+- **Exécuter**: Vérifier la syntaxe, Importer un module · Exécuter Ctrl+F9, Ligne de
+  Commande: Paramètres... · Exécution externe Alt+F9, Configurer l'exécution externe... ·
+  Débugger F9, Exécuter jusqu'au curseur F4, Aller à l'étape suivante F7, Sauter l'étape
+  suivante F8, Etape Suivante Shift+F8, Pause, Stopper le debuggage Ctrl+Alt+F9 · Analyse
+  Rétrospective · Attacher en point d'arrêt F5, Effacer tous les points d'arrêts, Ajouter un
+  point de $surveillance à la position du curseur Alt+W · Versions Python ▸, Moteur Python ▸
+- **Outils**: Chemin Python, Assistant des tests d'éléments..., Affichages du code source ▸ ·
+  Outils ▸, Configurer les Outils... · Options ▸ · Editer les scripts de démarrage ·
+  Recherche de Mises à jour
+- **Aide**: Manuel Python · PyScripter ▸, Support Web ▸, Faire un don · À propos de...
+
+edupymac uses these labels for the items it has. It keeps Mac shortcuts where
+EduPython's would clash with macOS: Cmd+H hides the app (Remplacer stays Cmd+Alt+F) and
+Cmd+Tab switches apps (Editeur Suivant is Control+Tab). PyScripter developer items
+(Exécution externe, Assistant des tests, scripts de démarrage...) are left out.
+
 ## Still to check on a real install ❓
-- Every menu item and its shortcut (screenshot each menu)
+- The Fichier menu, and the Outils → Outils submenu (Jupyter, SQLite, Réinitialiser)
 - The exact "Nouveau Fichier…" template dialog
 - `pip list` from EduPython 3.14
 - Whether EduPython changes PyScripter's Projet menu items

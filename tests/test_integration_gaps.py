@@ -321,13 +321,32 @@ def test_run_selection_while_a_program_runs_is_refused(live_window, qtbot, tmp_p
     _finish(w, qtbot, w.running.client.stop)
 
 
-def test_running_while_paused_says_how_to_go_on(live_window, qtbot, tmp_path):
+def test_running_while_paused_and_refusing_to_stop_keeps_the_pause(
+    live_window, qtbot, tmp_path, monkeypatch
+):
     w = live_window
     _open(w, tmp_path, "a = 1\nb = 2\n").toggle_breakpoint(2)
     _pause(w, qtbot, w.commands["debug"].trigger)
+    monkeypatch.setattr(w.running, "ask_stop", lambda: False)
     assert w.running.run_current_file() is False
-    message = w.statusBar().currentMessage()
-    assert message == "Le débogage est en pause : continuez (F9) ou arrêtez-le (⌃F2)."
+    assert w.running.client.state == "paused"
+
+
+def test_running_while_a_program_runs_stops_it_then_runs_again(
+    live_window, qtbot, tmp_path, monkeypatch
+):
+    w = live_window
+    _open(w, tmp_path, LOOP)
+    start_loop(w, qtbot, os.path.realpath(tmp_path / "prog.py"))
+    asked = []
+    monkeypatch.setattr(w.running, "ask_stop", lambda: asked.append(1) or True)
+    with qtbot.waitSignal(
+        w.running.client.output, timeout=WAIT_MS, check_params_cb=lambda t, _s: "boucle" in t
+    ):
+        assert w.running.run_current_file() is False  # stopping first; the run follows
+    assert asked == [1]
+    assert w.running.client.state == "busy"  # the loop runs again
+    _finish(w, qtbot, w.running.client.stop)
 
 
 def type_in_console(window, text):
