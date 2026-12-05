@@ -67,6 +67,7 @@ def test_shift_tab_unindents_selected_lines(qtbot):
 def test_enter_after_colon_adds_indent(qtbot):
     ed = make(qtbot, "if x:")
     ed.setCursorPosition(0, 5)
+    ed.SendScintilla(ed.SCI_COLOURISE, 0, -1)  # styled, as on screen: the lexer must not indent too
     ed.keyPressEvent(_key(Qt.Key.Key_Return))
     assert ed.text() == "if x:\n    "
 
