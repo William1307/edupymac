@@ -127,6 +127,8 @@ class CodeEditor(QsciScintilla):
         self.setTabWidth(INDENT)
         self.setIndentationWidth(INDENT)
         self.setAutoIndent(True)
+        # keyPressEvent indents after ":"; the lexer would add a second level.
+        self._lexer.setAutoIndentStyle(QsciScintilla.AiMaintain)
         self.setTabIndents(True)
         self.setBackspaceUnindents(True)
         self.setIndentationGuides(True)
