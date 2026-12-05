@@ -6,12 +6,12 @@
 
 <p align="center">
   <b>L'environnement Python du lycée, natif sur Mac.</b><br>
-  A simple, education-first Python IDE for macOS, in the spirit of
+  Un IDE Python simple, pensé pour l'enseignement, pour macOS, dans l'esprit de
   <a href="http://edupython.free.fr/">EduPython</a>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/William1307/edupymac/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/William1307/edupymac?label=T%C3%A9l%C3%A9charger&style=for-the-badge&color=2f6fd0"></a>
+  <a href="https://github.com/William1307/edupymac/releases/latest"><img alt="Télécharger" src="https://img.shields.io/github/v/release/William1307/edupymac?label=T%C3%A9l%C3%A9charger&style=for-the-badge&color=2f6fd0"></a>
 </p>
 
 <p align="center">
@@ -22,13 +22,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/screenshot.png" alt="edupymac: the editor, the Python console and EduPython's toolbar" width="860">
+  <img src="docs/images/screenshot.png" alt="edupymac : l'éditeur, la console Python et la barre d'outils d'EduPython" width="860">
 </p>
 
-EduPython is the Python IDE that French lycées use, but it only runs on Windows.
-edupymac brings the same window to the Mac: the same layout, toolbar and French menus,
-running natively on Apple silicon. The menus sit in the Mac menu bar, and the theme
-follows macOS light and dark mode.
+EduPython est l'IDE Python utilisé dans les lycées français, mais il ne fonctionne que sous Windows.
+edupymac apporte la même fenêtre sur Mac : la même disposition, la même barre d'outils et les mêmes
+menus en français, en natif sur les puces Apple silicon. Les menus se trouvent dans la barre de menus
+du Mac, et le thème suit le mode clair ou sombre de macOS.
 
 ## Pourquoi edupymac ?
 
@@ -38,70 +38,66 @@ bibliothèques du lycée déjà installées. On l'ouvre et on code, sans rien co
 Mais il ne fonctionne que sous Windows. edupymac l'apporte aux Mac à puce Apple, en
 natif, pour que les élèves sur Mac aient le même outil que leur classe.
 
-*Why: I love EduPython for its simplicity. It is easy to use, yet it has everything
-needed to learn Python. It only runs on Windows, so edupymac brings it to Apple silicon
-Macs, natively.*
-
 ## Installation
 
-1. Download **`edupymac-<version>.dmg`** from the
-   [latest release](https://github.com/William1307/edupymac/releases/latest).
-2. Open the DMG and drag **edupymac** into **Applications**.
-3. The first launch is blocked, because the app is not notarized by Apple.
-   Open it once, then go to **Réglages Système → Confidentialité et sécurité** and click
-   **Ouvrir quand même**. Or run this in Terminal:
+1. Téléchargez **`edupymac-<version>.dmg`** depuis la
+   [dernière version](https://github.com/William1307/edupymac/releases/latest).
+2. Ouvrez le DMG et glissez **edupymac** dans **Applications**.
+3. Le premier lancement est bloqué, car l'application n'est pas notariée par Apple.
+   Ouvrez-la une fois, puis allez dans **Réglages Système → Confidentialité et sécurité** et cliquez sur
+   **Ouvrir quand même**. Ou exécutez cette commande dans le Terminal :
    ```sh
    xattr -dr com.apple.quarantine /Applications/edupymac.app
    ```
 
-You need a Mac with an Apple silicon chip (M1 or newer). Python is included, so there is
-nothing else to install.
+Il faut un Mac équipé d'une puce Apple silicon (M1 ou plus récente). Python est inclus : il n'y a
+rien d'autre à installer.
 
-## What's inside
+## Ce qu'il contient
 
-- **An editor**: Python syntax colours, completion as you type, call tips, code folding,
-  search and replace, and the « Lycée / Python / Tortue » templates.
-- **Run and debug**: Exécuter (⌘R), Déboguer (F9), step by step, breakpoints, Exécuter jusqu'au curseur,
-  with the call stack, variables and watches panels. The text runs even before it is saved.
-- **A Python console**: history, completion, and clickable error locations.
-- **Batteries for the lycée**: `lycee`, numpy, matplotlib, scipy, sympy, pandas, Pillow,
-  tkinter and turtle. Add other modules from Outils → Installation d'un nouveau module.
-- **Tools**: DB Browser for SQLite and Jupyter, from the Outils menu.
-- **Learning**: example programs and help for the `lycee` module.
+- **Un éditeur** : coloration syntaxique Python, complétion à la frappe, indications de signature, pliage du code,
+  recherche et remplacement, et les modèles « Lycée / Python / Tortue ».
+- **Exécuter et déboguer** : Exécuter (⌘R), Déboguer (F9), pas à pas, points d'arrêt, Exécuter jusqu'au curseur,
+  avec les panneaux Pile d'appels, Variables et Surveillances. Le programme peut être exécuté même avant d'être enregistré.
+- **Une console Python** : historique, complétion et emplacements d'erreur cliquables.
+- **Des bibliothèques prêtes pour le lycée** : `lycee`, numpy, matplotlib, scipy, sympy, pandas, Pillow,
+  tkinter et turtle. Ajoutez d'autres modules depuis Outils → Installation d'un nouveau module.
+- **Outils** : DB Browser for SQLite et Jupyter, depuis le menu Outils.
+- **Apprentissage** : programmes d'exemple et aide pour le module `lycee`.
 
-## Develop
+## Développement
 
-Requires [uv](https://docs.astral.sh/uv/).
+Nécessite [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync
-uv run python -m edupymac   # launch the IDE
-uv run pytest               # tests (run headless)
+uv run python -m edupymac   # lancer l'IDE
+uv run pytest               # tests (sans affichage)
 uv run ruff check . && uv run ruff format .
 ```
 
-### Build the app
+### Créer l'application
 
 ```sh
 scripts/package_macos.sh    # → dist/edupymac-<version>.dmg
 ```
 
-The script builds the app with [Briefcase](https://briefcase.readthedocs.io/). Students'
-programs run on a second, standalone Python bundled in the app, because Briefcase's Python
-has no tkinter (turtle). The app is ad-hoc signed, for Apple silicon only.
+Le script crée l'application avec [Briefcase](https://briefcase.readthedocs.io/). Les programmes des élèves
+s'exécutent avec un second Python autonome, embarqué dans l'application, car le Python de Briefcase ne contient
+pas tkinter (turtle). L'application est signée en mode ad hoc, uniquement pour les puces Apple silicon.
 
-### Layout
+### Organisation
 
-- `src/edupymac/actions.py`: the French menu tree and its shortcuts, declared as data.
-  Each action has a stable id, for example `window.commands["run"]`.
-- `src/edupymac/main_window.py`: the main window, panels, toolbar and menu wiring.
-- `src/edupymac/settings.py`: persistent settings (layout, font size, recent files).
-- `docs/reference.md`: what EduPython does, the spec for behaviour and wording.
+- `src/edupymac/actions.py` : l'arborescence des menus en français et leurs raccourcis, déclarés sous forme de données.
+  Chaque action a un identifiant stable, par exemple `window.commands["run"]`.
+- `src/edupymac/main_window.py` : la fenêtre principale, les panneaux, la barre d'outils et le câblage des menus.
+- `src/edupymac/settings.py` : les réglages conservés (disposition, taille de police, fichiers récents).
+- `docs/reference.md` : ce que fait EduPython, la référence pour le comportement et la formulation.
 
 ## Licence
 
-GPL-3.0-or-later (see [`LICENSE`](LICENSE)), as required by PyQt6 and QScintilla.
-The toolbar icons come from PyScripter's MIT-licensed Material set.
+GPL-3.0-or-later (voir [`LICENSE`](LICENSE)), comme l'exigent PyQt6 et QScintilla.
+Les icônes de la barre d'outils proviennent du jeu Material de PyScripter, sous licence MIT.
 
-> edupymac is an independent project. It is not affiliated with EduPython
-> (Vincent Maille) or PyScripter, whose ideas inspired it.
+> edupymac est un projet indépendant. Il n'est pas affilié à EduPython (Vincent Maille) ni à PyScripter,
+> dont les idées l'ont inspiré.
